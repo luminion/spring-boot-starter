@@ -156,7 +156,7 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
             return "off";
         }
         Object handler = provider.getIfAvailable();
-        if (handler == null) {
+        if (handler == null || isUnavailableHandler(handler)) {
             return "on (no backend available)";
         }
         String actual = builtinBackend(handler);
@@ -164,6 +164,12 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
             return "custom (" + handler.getClass().getSimpleName() + ")";
         }
         return backend + " -> " + actual;
+    }
+
+    private boolean isUnavailableHandler(Object handler) {
+        Class<?> type = handler.getClass();
+        return type.getName().startsWith("io.github.luminion.velo.")
+                && type.getSimpleName().startsWith("Unavailable");
     }
 
     /**
@@ -179,6 +185,9 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
         }
         if (name.startsWith("Caffeine")) {
             return "Caffeine";
+        }
+        if (name.startsWith("Guava")) {
+            return "Guava";
         }
         if (name.startsWith("Jdk")) {
             return "Jdk";

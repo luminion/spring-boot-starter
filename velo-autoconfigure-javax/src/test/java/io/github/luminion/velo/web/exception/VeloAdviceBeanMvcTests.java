@@ -3,9 +3,14 @@ package io.github.luminion.velo.web.exception;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import io.github.luminion.velo.log.annotation.CostLog;
+import io.github.luminion.velo.log.aspect.InvokeLogAspect;
+import io.github.luminion.velo.web.ControllerLogAspect;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.StringHttpMessageConverter;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +40,20 @@ class VeloAdviceBeanMvcTests {
                     .perform(get("/missing"))
                     .andExpect(status().isOk())
                     .andExpect(content().string("failed:缺少必要参数: name"));
+        }
+    }
+
+    @Test
+    void excludesControllerAdviceFromJavaxControllerLogPointcut() {
+        assertThat(AopUtils.canApply(ControllerLogAspect.pointcut(), LoggedRestAdvice.class)).isFalse();
+        assertThat(AopUtils.canApply(InvokeLogAspect.pointcut(), LoggedRestAdvice.class)).isTrue();
+    }
+
+    @RestControllerAdvice
+    static class LoggedRestAdvice {
+        @CostLog
+        public String handle() {
+            return "err";
         }
     }
 

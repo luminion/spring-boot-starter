@@ -8,17 +8,24 @@ import io.github.luminion.velo.idempotent.support.RedisIdempotentHandler;
 import io.github.luminion.velo.idempotent.support.RedissonIdempotentHandler;
 import io.github.luminion.velo.test.TestRedisTemplate;
 import io.github.luminion.velo.VeloProperties;
+import io.github.luminion.velo.redis.VeloRedisTemplateResolver;
 import io.github.luminion.velo.spi.Fingerprinter;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.ResolvableType;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 
 
@@ -179,6 +186,73 @@ class VeloIdempotentAutoConfigurationTests {
         @Bean
         RedisTemplate<Object, Object> secondaryRedisTemplate() {
             return new TestRedisTemplate();
+        }
+    }
+
+    @Test
+    void shouldRejectIncompatibleGenericTemplatesAndStringRedisTemplate() {
+        contextRunner
+                .withUserConfiguration(StringObjectAndStringTemplateConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(IdempotentHandler.class))
+                            .isInstanceOf(CaffeineIdempotentHandler.class);
+                });
+        contextRunner
+                .withUserConfiguration(StringObjectAndStringTemplateConfiguration.class)
+                .withPropertyValues("velo.idempotent.backend=redis")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseInstanceOf(IllegalStateException.class)
+                        .hasStackTraceContaining("velo.idempotent.backend=REDIS"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldRejectIncompatibleFallbackNamedRedisTemplateBeforeAndAfterInstantiation() {
+        contextRunner
+                .withUserConfiguration(LongFallbackRedisTemplateConfiguration.class)
+                .withPropertyValues("velo.idempotent.backend=redis")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseInstanceOf(IllegalStateException.class)
+                        .hasStackTraceContaining("velo.idempotent.backend=REDIS"));
+
+        try (AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+                LongFallbackRedisTemplateConfiguration.class)) {
+            assertThat(ctx.getBean("redisTemplate")).isNotNull();
+            ResolvableType expected = ResolvableType.forClassWithGenerics(
+                    RedisTemplate.class, Object.class, Object.class);
+            assertThat(VeloRedisTemplateResolver.isCompatibleBean(ctx.getBeanFactory(), "redisTemplate", expected))
+                    .isFalse();
+            ObjectProvider<RedisTemplate<Object, Object>> empty = mock(ObjectProvider.class);
+            assertThatThrownBy(() -> VeloRedisTemplateResolver.resolve(empty, ctx.getBeanFactory(), expected,
+                    RedisTemplate.class.getName(), "redisTemplate"))
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class StringObjectAndStringTemplateConfiguration {
+        @Bean
+        @Primary
+        RedisTemplate<String, Object> customTemplate() {
+            RedisTemplate<String, Object> template = new RedisTemplate<>();
+            template.setConnectionFactory(mock(RedisConnectionFactory.class));
+            return template;
+        }
+
+        @Bean
+        StringRedisTemplate stringRedisTemplate() {
+            return new StringRedisTemplate(mock(RedisConnectionFactory.class));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class LongFallbackRedisTemplateConfiguration {
+        @Bean
+        RedisTemplate<String, Long> redisTemplate() {
+            RedisTemplate<String, Long> template = new RedisTemplate<>();
+            template.setConnectionFactory(mock(RedisConnectionFactory.class));
+            return template;
         }
     }
 }

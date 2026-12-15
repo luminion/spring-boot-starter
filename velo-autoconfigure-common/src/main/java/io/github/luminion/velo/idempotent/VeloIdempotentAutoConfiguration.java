@@ -2,6 +2,7 @@ package io.github.luminion.velo.idempotent;
 
 import io.github.luminion.velo.ConcurrencyBackend;
 import io.github.luminion.velo.VeloProperties;
+import io.github.luminion.velo.core.VeloCoreAutoConfiguration;
 import io.github.luminion.velo.core.VeloMessageResolver;
 import io.github.luminion.velo.idempotent.config.VeloIdempotentCaffeineAutoConfiguration;
 import io.github.luminion.velo.idempotent.config.VeloIdempotentRedisConfiguration;
@@ -25,6 +26,7 @@ import org.springframework.core.env.Environment;
  * 幂等自动配置实现。
  */
 @AutoConfiguration(afterName = "io.github.luminion.velo.idempotent.config.VeloIdempotentRedisAutoConfiguration", after = {
+        VeloCoreAutoConfiguration.class,
         VeloIdempotentRedissonAutoConfiguration.class,
         VeloIdempotentRedisConfiguration.class,
         VeloIdempotentCaffeineAutoConfiguration.class
@@ -40,10 +42,7 @@ public class VeloIdempotentAutoConfiguration {
             throw new IllegalStateException("No IdempotentHandler is available for velo.idempotent.backend="
                     + backend + ". Supported backends: REDISSON, REDIS, CAFFEINE, or a custom IdempotentHandler.");
         }
-        return (key, token, timeout) -> {
-            throw new IllegalStateException("No IdempotentHandler is available. Add Caffeine, configure Redis/Redisson "
-                    + "or provide a custom IdempotentHandler.");
-        };
+        return new UnavailableIdempotentHandler();
     }
 
     @Bean
@@ -66,5 +65,13 @@ public class VeloIdempotentAutoConfiguration {
     public static DeferredInterceptorAdvisor idempotentAdvisor(Environment environment, ObjectProvider<IdempotentAspect> idempotentAspect) {
         int order = Binder.get(environment).bind("velo.aspect-order.idempotent", Integer.class).orElse(VeloAdvisorOrder.CONCURRENCY_IDEMPOTENT);
         return new DeferredInterceptorAdvisor(IdempotentAspect.pointcut(), order, idempotentAspect::getObject);
+    }
+
+    private static final class UnavailableIdempotentHandler implements IdempotentHandler {
+        @Override
+        public boolean tryRecord(String key, String token, long timeout) {
+            throw new IllegalStateException("No IdempotentHandler is available. Add Caffeine, configure Redis/Redisson "
+                    + "or provide a custom IdempotentHandler.");
+        }
     }
 }

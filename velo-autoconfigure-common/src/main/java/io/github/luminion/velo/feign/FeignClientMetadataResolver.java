@@ -2,11 +2,11 @@ package io.github.luminion.velo.feign;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
+import java.util.function.UnaryOperator;
 
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
-import org.springframework.util.ClassUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -20,20 +20,20 @@ final class FeignClientMetadataResolver {
     private FeignClientMetadataResolver() {
     }
 
-    static boolean isFeignClientType(Class<?> beanType) {
-        return findFeignClientAnnotation(beanType) != null;
-    }
-
     static String resolveClientAttribute(Class<?> type, String attribute) {
         MergedAnnotation<Annotation> annotation = MergedAnnotations.from(type,
                 MergedAnnotations.SearchStrategy.TYPE_HIERARCHY).get(FEIGN_CLIENT_ANNOTATION);
         return annotation.isPresent() ? annotation.getString(attribute) : "";
     }
 
-    static FeignRequestMetadata resolveRequestMetadata(Method method) {
+    static FeignRequestMetadata resolveRequestMetadata(Method method, String clientPath,
+            UnaryOperator<String> placeholderResolver) {
+        UnaryOperator<String> resolver = placeholderResolver == null ? UnaryOperator.identity() : placeholderResolver;
+        // 标准 OpenFeign 契约禁止在 @FeignClient 接口上叠加类级 @RequestMapping，此处仅读取声明类。
         RequestMapping classMapping = AnnotatedElementUtils.findMergedAnnotation(method.getDeclaringClass(), RequestMapping.class);
         RequestMapping methodMapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
-        String path = joinPath(extractFirstPath(classMapping), extractFirstPath(methodMapping));
+        String basePath = joinPath(clientPath, resolver.apply(extractFirstPath(classMapping)));
+        String path = joinPath(basePath, resolver.apply(extractFirstPath(methodMapping)));
         String httpMethod = extractHttpMethod(method);
         return new FeignRequestMetadata(httpMethod, path);
     }
@@ -95,29 +95,5 @@ final class FeignClientMetadataResolver {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
-    }
-
-    private static Annotation findFeignClientAnnotation(Class<?> beanType) {
-        Class<?> userClass = ClassUtils.getUserClass(beanType);
-        Annotation annotation = findFeignClientAnnotationOnType(userClass);
-        if (annotation != null) {
-            return annotation;
-        }
-        for (Class<?> interfaceType : userClass.getInterfaces()) {
-            annotation = findFeignClientAnnotationOnType(interfaceType);
-            if (annotation != null) {
-                return annotation;
-            }
-        }
-        return null;
-    }
-
-    private static Annotation findFeignClientAnnotationOnType(Class<?> type) {
-        for (Annotation annotation : type.getAnnotations()) {
-            if (FEIGN_CLIENT_ANNOTATION.equals(annotation.annotationType().getName())) {
-                return annotation;
-            }
-        }
-        return null;
     }
 }

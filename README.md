@@ -298,7 +298,7 @@ public UserDTO getById(Long id) {
 说明：
 
 - `velo.cache.enabled` 默认开启
-- 默认只在 `spring.cache.type=redis` 或未显式指定时增强 Redis Cache；缓存类型选择遵循 Boot 原生流程
+- 默认只在 `spring.cache.type=redis` 或未显式指定时增强 Redis Cache；缓存类型选择遵循 Boot 原生流程。注意：当类路径引入 Redisson 等自带 JCache（`javax.cache`）提供者的依赖且未显式指定 `spring.cache.type` 时，Spring Boot 可能优先选择 `JCacheCacheManager` 而非 `RedisCacheManager`；需要明确使用 Redis Cache 时，请显式配置 `spring.cache.type=redis`
 - 默认 TTL 为 `5m`，通过 `spring.cache.redis.time-to-live` 覆盖；`velo.cache.ttl.<cacheName>` 可按缓存名单独覆盖
 - 通用配置已统一到 Spring：原 `velo.cache.default-ttl`、`velo.cache.prefix`、`velo.cache.null-caching-enabled` 已移除，分别改用 `spring.cache.redis.time-to-live`、`key-prefix`、`cache-null-values`。原业务前缀 `app` 需改为 `key-prefix: "app:"`，新入口不会自动追加业务前缀分隔符
 - TTL 只允许 `0`（不过期）或至少 `1ms` 的正值；负值、非零但不足 `1ms` 的值，以及超出 long 毫秒范围的值会在缓存初始化时导致启动失败
@@ -317,12 +317,12 @@ public UserDTO getById(Long id) {
 - Velo 不维护按业务 key 累积的本地缓存或定时清理任务；缓存存储和过期由 Spring Data Redis 与 Redis 提供，CacheManager 仍会按缓存名称持有 Cache 实例
 - Velo 默认缓存配置优先复用容器中的 `RedisSerializer<Object>`；没有用户候选时自动注册 `veloRedisSerializer`（`RedisSerializer<Object>`）Bean，提供带类型信息的原生通用 JSON 序列化器。存在多个候选且 Spring 无法选出唯一主候选时，直接启动报错，避免悄然切换缓存读写格式。用户提供完整缓存配置时，序列化器由该配置明确指定，不再自动选取
 - 如果显式排除 Velo Redis JSON 自动配置，但仍使用 Velo 默认模板或默认缓存配置，需要自行提供 `RedisSerializer<Object>`；缺少时直接启动报错，不会自动切换为 JDK 序列化
-- Redis JSON 使用独立映射器，HTTP 数字、脱敏、`JsonEncode` 等输出规则不会改变存储数据；关闭 `velo.jackson.enabled` 也不影响 Redis JSON 的日期支持。普通 RedisTemplate 与 Spring Cache 默认共用带类型信息的 Generic Jackson JSON，支持 DTO 和集合自动恢复。两者都可复用用户 `RedisSerializer<Object>`；用户自定义 RedisTemplate 的设置不会自动传给 CacheManager
-- Boot 2 / 3 使用 Jackson 2：普通 RedisTemplate 与 Spring Cache 默认均使用 `GenericJackson2JsonRedisSerializer`，保留类型信息
-- Boot 4 使用 Jackson 3：普通 RedisTemplate 与 Spring Cache 默认均使用 `GenericJacksonJsonRedisSerializer`。即使同时存在 Jackson 2，也不会自行切换默认实现
+- Redis JSON 使用独立映射器，HTTP 数字、脱敏、`JsonEncode` 等输出规则不会改变存储数据；关闭 `velo.jackson.enabled` 也不影响 Redis JSON 的日期支持。`stringObjectRedisTemplate` 与 Spring Cache 默认共用带类型信息的 Generic Jackson JSON，支持 DTO 和集合自动恢复。两者都可复用用户 `RedisSerializer<Object>`；默认 `redisTemplate` 交给 Spring Boot、Redisson 或用户自行配置，用户自定义 RedisTemplate 的设置不会自动传给 CacheManager
+- Boot 2 / 3 使用 Jackson 2：`stringObjectRedisTemplate` 与 Spring Cache 默认均使用 `GenericJackson2JsonRedisSerializer`，保留类型信息
+- Boot 4 使用 Jackson 3：`stringObjectRedisTemplate` 与 Spring Cache 默认均使用 `GenericJacksonJsonRedisSerializer`。即使同时存在 Jackson 2，也不会自行切换默认实现
 - Boot 4 如需让 Redis 使用 Jackson 2，应引入官方 `spring-boot-jackson2` 及 Jackson 2 依赖，并显式注册一个 `RedisSerializer<Object>` Bean，例如 `GenericJackson2JsonRedisSerializer`；Spring Data Redis 4.x 仍保留该类用于兼容或迁移旧数据，但已标记为后续移除，不作为 Boot 4 默认实现
 - Jackson 2 与 Jackson 3 的 Redis JSON 输出可能存在差异；从 Boot 2 / 3 切换到 Boot 4 时，应先规划旧数据读取、迁移或 key 空间隔离，不要默认认为历史值可以无缝混读
-- **Redis 信任约定**：默认将 Redis 及其写入内容视为可信。普通 RedisTemplate 与 Spring Cache 为支持 `Object` / POJO 回读，会写入并按类型元数据（`@class`）反序列化；Velo 不额外维护业务类型白名单。业务如需限制可读取的类型，可通过原生缓存配置提供定向 serializer，或自行注册基于 `BasicPolymorphicTypeValidator` 的 `RedisSerializer<Object>` Bean，Velo 会复用该 Bean
+- **Redis 信任约定**：默认将 Redis 及其写入内容视为可信。`stringObjectRedisTemplate` 与 Spring Cache 为支持 `Object` / POJO 回读，会写入并按类型元数据（`@class`）反序列化；Velo 不额外维护业务类型白名单。业务如需限制可读取的类型，可通过原生缓存配置提供定向 serializer，或自行注册基于 `BasicPolymorphicTypeValidator` 的 `RedisSerializer<Object>` Bean，Velo 会复用该 Bean
 
 默认缓存格式与类型恢复：
 
@@ -342,7 +342,7 @@ public UserDTO getById(Long id) {
 | `RedisCacheManagerBuilderCustomizer` | Boot 按顺序调用，可设置按名称 TTL、writer、统计等 |
 | `CacheManagerCustomizer<RedisCacheManager>` | Boot 在构建后、初始化前调用，可调整事务感知等 |
 | `RedisCacheTimeMapProvider` | Velo 优先采用用户 Bean；按名称 TTL 在管理器创建时应用，运行时修改原 Map 不会刷新已有缓存配置 |
-| `RedisSerializer<Object>` | 默认注册 `veloRedisSerializer` Bean，供 RedisTemplate 和 Spring Cache 共用；用户通用 Bean 存在时退让，多个候选须指定唯一 `@Primary` |
+| `RedisSerializer<Object>` | 默认注册 `veloRedisSerializer` Bean，供 `stringObjectRedisTemplate` 和 Spring Cache 共用；用户通用 Bean 存在时退让，多个候选须指定唯一 `@Primary` |
 | `RedisCacheWriter` | Velo 优先采用用户 Bean；默认 writer 退让 |
 | `RedisSerializer<Object>` | Velo 默认缓存配置选择唯一或主候选，也可以在完整缓存配置中显式指定 |
 | `CacheKeyPrefix` | 在缓存配置中显式传给 `computePrefixWith(...)`，单独注册 Bean 不会自动接入 |
@@ -673,6 +673,7 @@ JDK 锁和 Redis 锁的本地记录只保存活跃调用，不随历史业务 ke
 内置切面（并发控制与调用日志）采用 Spring 原生的 `Advisor + MethodInterceptor` 模式，与 `@Transactional`、`@Async` 相同：每项功能注册一个只携带切点和顺序的基础设施 Advisor（`idempotentAdvisor`、`rateLimitAdvisor`、`lockAdvisor`、`invokeLogAdvisor`、`controllerLogAdvisor`、`feignLogAdvisor`、`scheduledLogAdvisor`、`xxlJobLogAdvisor`），以及一个执行逻辑的拦截器 Bean（`IdempotentAspect`、`LockAspect`、`InvokeLogAspect` 等）。
 
 - Advisor 不依赖任何业务 Bean，拦截器在容器单例初始化完成后才解析。其他 BeanPostProcessor（例如 Sentinel 的 `sentinelBeanPostProcessor`）注册时，不会连带提前初始化配置属性、日志引擎或 ObjectMapper，启动时也不会出现 `is not eligible for getting processed by all BeanPostProcessors` 告警
+- 生命周期边界：若某个 `BeanPostProcessor` 在创建/注册阶段**直接调用**了被 Velo 代理的业务方法，仍会触发拦截器首次解析并提前初始化其依赖（并发切面不可在启动期跳过，否则会破坏锁、幂等或限流语义）。请避免在 `BeanPostProcessor` 初始化期间调用业务方法
 - 顺序通过 `velo.aspect-order.idempotent`、`rate-limit`、`lock`、`invoke-log`、`controller-log`、`feign-log` 配置，在 Advisor 创建时读取
 - 替换实现时定义同类型的拦截器 Bean 即可，对应 Advisor 会自动使用它
 - 升级说明：这些类不再是 `@Aspect`，带 `order` 参数的构造函数已删除，`InvokeLogAspect` 也不再实现 `Advisor`。手动组装代理时改用 `new DefaultPointcutAdvisor(LockAspect.pointcut(), lockAspect)` 这类写法
@@ -795,7 +796,7 @@ Controller、Feign、普通注解和任务入口共用同步 `InvocationLogEngin
 - Feign：`HTTP方法 路径`，例如 `GET /users/{id}`，入口和出口日志一致，按路径即可定位
 - 普通方法（功能注解入口）、Scheduled、XXL-Job：没有公共块
 
-IP、HTTP 方法、路径不提供对应注解，由各入口采集并提供。Feign 的客户端名称、contextId 和实际实例地址不在默认公共块中输出：logger 名已是客户端接口，实例地址取决于底层客户端和负载均衡实现，并不总能获取。这些信息仍保存在 `InvocationLogContext` 中，需要时可通过 Feign 来源的 `InvocationLogContextFormatter` Bean 追加。请求头、响应头仅由 Controller / Feign 提供；供应器缺失或返回 null 时静默跳过，空集合正常输出，采集失败输出 serialization-failed。
+IP、HTTP 方法、路径由各入口采集并提供，没有对应注解。Feign 的客户端名称和 `contextId` 保存在 `InvocationLogContext` 中，默认不输出，需要时可通过 Feign 来源的 `InvocationLogContextFormatter` Bean 追加。请求头、响应头仅由 Controller / Feign 提供。供应器缺失或返回 null 时静默跳过，空集合正常输出，采集失败输出 serialization-failed。
 
 自定义单项处理器：声明 `InvocationLogHandler` Bean，`getFeature()` 指定替换的功能，`render(event, policy, formatter)` 返回功能内容，返回 null 跳过。也可以继承默认实现，例如 `CostLogHandler`。每项最多一个业务处理器，重复注册会在启动时报错；其余默认处理器继续使用。处理器不直接输出日志。CostLog 和 SlowLog 共用协调器的一次计时，默认输出固定毫秒摘要，不经过对象 formatter。
 
@@ -885,7 +886,7 @@ public class UserQuery {
 - `velo.xss.web-enabled` 默认 `true`，控制 Web MVC 字符串参数转换目标；设为 `false` 后即使已选择策略也不注册该目标转换器
 - `velo.xss.jackson-enabled` 默认 `false`，控制 Jackson 普通 `String` 属性的全局清洗；这是独立开关，不影响 `@JsonEncode` / `@JsonDecode` 注解处理
 - `strategy` 可选 `NONE`、`ESCAPE`、`SIMPLE_TEXT`、`BASIC`、`BASIC_WITH_IMAGES`、`RELAXED`
-- `ESCAPE` 不依赖 `jsoup`；其他 HTML 清洗策略必须引入 `jsoup`
+- `ESCAPE` 不依赖 `jsoup`，但依赖 `spring-web` 的 `HtmlUtils`（即使同时引入了 `jsoup` 也是如此）；未引入 `spring-web` 且没有自定义 `XssCleaner` Bean 时，显式启用 `ESCAPE` 会在启动阶段直接报错提示依赖缺失。其他 HTML 清洗策略必须引入 `jsoup`
 - `ESCAPE` 且无 `jsoup` 时会走 Spring 转义；其他策略缺少 `jsoup` 时只打印 WARN，不注册 `XssCleaner`，也不会自动降级
 - 清洗发生在 Web MVC 的字符串参数绑定阶段，包括 query/form/path 和普通对象参数中通过对应 binder 绑定的 `String` 字段
 - 同时启用 XSS 与 `velo.xss.jackson-enabled` 时，Jackson JSON 请求体中的普通 `String` 字段也会进行清洗；字段上的 `@XssIgnore` 可以跳过清洗，`@JsonDecode` 会在解码后继续执行清洗
@@ -1039,18 +1040,18 @@ velo:
 - `velo.redis.enabled` 默认开启，只控制 RedisTemplate 增强；共用的 JSON 序列化器 Bean 仍可供 Spring Cache 使用
 - 未引入 Spring Data Redis 时，Redis 自动配置会安全跳过，不会触发 Redis 连接配置或导致应用启动失败
 - Boot 2 的 Redis 连接地址、密码、数据库使用 `spring.redis.*`；Boot 3 / 4 使用 `spring.data.redis.*`
-- starter 会尝试创建：
-  - `redisTemplate`
-  - `stringObjectRedisTemplate`
-- 普通模板与 Spring Cache 均优先使用用户的 `RedisSerializer<Object>`；没有用户候选时共用自动注册的通用 JSON 序列化器 Bean。默认 Redis mapper 独立于 HTTP JSON，Web 全局增强不会自动影响 Redis 值格式
+- `VeloRedisAutoConfiguration` 排在 Spring Boot 原生 Redis 自动配置与 Redisson 自动配置之后，`RedisConnectionFactory` 完全遵循原生自动配置流程（不再提前导入 Lettuce / Jedis 连接配置）
+- starter 仅尝试创建专用模板 `stringObjectRedisTemplate`（`RedisTemplate<String, Object>`）；默认 `redisTemplate`（`RedisTemplate<Object, Object>`）交给 Spring Boot、Redisson 或用户自行配置。如需让 `redisTemplate` 也使用 JSON 序列化，可自行注册 `RedisTemplate<Object, Object>` Bean 并注入 `RedisSerializer<Object>`
+- 兼容边界：排除 Spring Boot Redis 自动配置、仅自定义 `RedisConnectionFactory` 且没有其他模板提供者（如 Redisson 或用户自定义 `redisTemplate`）时，Velo 不再额外提供名为 `redisTemplate` 的 Bean，仅提供 `stringObjectRedisTemplate`。若此时启用了 Spring Data Redis 仓库自动配置（默认开启），其原生 `redisReferenceResolver` 会要求存在 `redisTemplate`，按需设置 `spring.data.redis.repositories.enabled=false` 或自行提供 `redisTemplate` 即可
+- `stringObjectRedisTemplate` 与 Spring Cache 均优先使用用户的 `RedisSerializer<Object>`；没有用户候选时共用自动注册的通用 JSON 序列化器 Bean。默认 Redis mapper 独立于 HTTP JSON，Web 全局增强不会自动影响 Redis 值格式
 - 默认注册标准 `RedisSerializer<Object>` Bean（名称为 `veloRedisSerializer`，不标记 `@Primary`），无需通过工厂获取；局部 `RedisSerializer<Dto>` / `RedisSerializer<String>` 不会关闭默认 Bean，也不会作为通用 Object 值序列化器被选择
 - 用户提供一个 `RedisSerializer<Object>` 时直接采用，Bean 名无需固定；多个通用候选须使用 `@Primary` 明确选择，否则按 Spring 原生规则启动报错，不再静默回退另一套格式；也不会以空序列化器触发 RedisTemplate 的 JDK 默认序列化。`@Order` 不决定单个 Bean 的注入优先级
 - 默认普通 Redis 值以 JSON 储存，允许包含 `@class` 或类型包装；通用 Object 模板读回 DTO 时恢复实际类型，集合元素也恢复类型，业务本身写入的 Map 仍读为 Map。无需登记目标类型，遵循 1.3.0 的通用 JSON 使用方式；若明确需要无类型信息的 JSON，可自行提供定向 serializer 或使用 StringRedisTemplate 写入 JSON 字符串
 - 通用 JSON 的集合兼容性遵循当前 Jackson / Spring Data Redis 版本。已验证普通 DTO、final DTO、record、ArrayList 和 LinkedHashMap；Jackson 2 的类型判定与 Generic JSON 保持一致，业务 final 类型也保留回读信息，日期时间使用 ISO 表示并保留纳秒精度。不可变集合及其他 JDK 容器不承诺自动恢复，需要稳定恢复内容时建议写入 ArrayList / LinkedHashMap，或自行提供适合业务协议的 serializer；Velo 不在写入前转换业务集合，也不在读取后过滤业务字段
 - HTTP Jackson mapper 不用于默认 Redis 存储；默认序列化器保留日期支持，不增加业务 key 缓存、轮询或定时线程
 - 从此前无类型信息的 Object JSON 切换到默认通用 JSON 时，应清理对应旧条目或更换业务 key 前缀；默认序列化器不会猜测旧 JSON 的 DTO 类型。用户自己注册的模板、局部定向 serializer 和 StringRedisTemplate 保持原有协议
-- 1.3.0 的默认 redisTemplate 可能先由 Spring Boot 创建并使用 JDK 序列化，Velo 的 JSON 配置只作用于其实际创建的模板。当前版本在官方模板配置前创建 Velo 模板；从旧 JDK 数据切换到 JSON 时也应更换业务 key 前缀或重建对应缓存。Boot 3 / 4 对上述常见对象提供相同的使用约定；共享 Redis 数据时仍需验证实际业务类型在两种运行时之间的双向读取，不承诺任意历史 JSON 或全部 Jackson 类型的跨版本兼容
-- Boot 4 项目若选择 Jackson 2，请自行提供 Jackson 2 的 `RedisSerializer<Object>` Bean，普通 RedisTemplate 和 Spring Cache 默认配置会复用该 Bean；也可用用户 builder customizer 显式覆盖。Jackson 2/3 同时存在时不会仅依据类路径猜测用户意图，详细兼容边界见上面的缓存说明
+- 默认 `redisTemplate` 由 Spring Boot / Redisson 按各自默认配置提供（通常为 JDK 序列化），与 1.3.0 的原生行为一致；从 1.4.0 升级且此前直接依赖默认 `redisTemplate` 写入 JSON 的项目，请改用 `stringObjectRedisTemplate` 或自行注册 `RedisTemplate<Object, Object>` Bean。Boot 3 / 4 对上述常见对象提供相同的使用约定；共享 Redis 数据时仍需验证实际业务类型在两种运行时之间的双向读取，不承诺任意历史 JSON 或全部 Jackson 类型的跨版本兼容
+- Boot 4 项目若选择 Jackson 2，请自行提供 Jackson 2 的 `RedisSerializer<Object>` Bean，`stringObjectRedisTemplate` 和 Spring Cache 默认配置会复用该 Bean；也可用用户 builder customizer 显式覆盖。Jackson 2/3 同时存在时不会仅依据类路径猜测用户意图，详细兼容边界见上面的缓存说明
 
 ---
 
@@ -1156,13 +1157,14 @@ velo:
 说明：
 
 - 默认开启
-- 前缀为 `[方法名()] [HTTP方法 接口路径]`，入口和出口日志一致；客户端名称和实例地址默认不输出，logger 名即 Feign 客户端接口
-- 接口路径取 Spring MVC 映射模板，例如 `/users/{id}`，不展开路径变量或拼接查询参数；无法解析映射时省略缺失部分，保留方法名
+- 前缀为 `[方法名()] [HTTP方法 接口路径]`，入口和出口日志一致，logger 名为声明方法的接口名
+- 接口路径由 `@FeignClient(path = ...)` 前缀和 Spring MVC 映射模板拼接，例如 `/api/users/{id}`。日志保留路径变量，不追加查询参数。无法解析映射时省略缺失部分，保留方法名
 - 默认打印入参、返回结果和独立 INFO 耗时，慢调用和异常各输出独立日志
 - 日志格式和 Controller、`@InvokeLog` 保持一致，便于联调排查
 - 请求头和响应头默认不输出，可通过具体功能注解或配置选择的自定义组合启用
 - 通过组合注解或具体功能注解设置 `maxLength`：`-1` 完整输出，`0` 跳过本项，正数截断本项最终正文；`level=LogPolicyLevel.OFF` 关闭对应功能
-- 公共块通过 Feign 来源的 `InvocationLogContextFormatter` Bean 定制，实例信息使用当前阶段快照，不延迟入口日志等待采集
+- 同一次 Feign 调用发生重试时，头日志只保留最后一次尝试的请求头和响应头。最后一次尝试未收到响应时，跳过响应头日志
+- 公共块可通过 Feign 来源的 `InvocationLogContextFormatter` Bean 定制
 - 如需关闭 Feign 自动日志，设置 `velo.log.sources.feign.enabled=false`
 
 ### 5. CORS

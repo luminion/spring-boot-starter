@@ -83,10 +83,14 @@ public class FeignLogAspect implements MethodInterceptor {
             if (engine == null) {
                 return invocation.proceed();
             }
-            FeignRequestMetadata metadata = FeignClientMetadataResolver.resolveRequestMetadata(method);
             String target = method.getName() + "()";
             Object targetObject = invocation.getThis();
             Class<?> type = targetObject == null ? method.getDeclaringClass() : AopUtils.getTargetClass(targetObject);
+            // 继承接口的方法可能声明在父接口上，客户端前缀以实际 Feign 代理为准。
+            String rawPath = FeignClientMetadataResolver.resolveClientAttribute(type, "path");
+            String clientPath = resolve(rawPath);
+            FeignRequestMetadata metadata = FeignClientMetadataResolver.resolveRequestMetadata(
+                    method, clientPath, this::resolve);
             String rawClient = FeignClientMetadataResolver.resolveClientAttribute(type, "name");
             String client = resolve(rawClient);
             if (client.isEmpty()) {
@@ -102,8 +106,7 @@ public class FeignLogAspect implements MethodInterceptor {
                 LogInvocation logInvocation = InvocationLogSupport.invocation(invocation, InvocationLogSource.FEIGN, target)
                         .toBuilder()
                         .context(() -> InvocationLogContext.builder().clientName(clientName).contextId(clientContextId)
-                                .httpMethod(metadata.getHttpMethod()).path(metadata.getPath())
-                                .instanceAddress(context.getInstanceAddress()).build())
+                                .httpMethod(metadata.getHttpMethod()).path(metadata.getPath()).build())
                         .requestHeaders(context::getRequestHeaders)
                         .responseHeaders(context::getResponseHeaders)
                         .build();

@@ -2,6 +2,7 @@ package io.github.luminion.velo.lock;
 
 import io.github.luminion.velo.ConcurrencyBackend;
 import io.github.luminion.velo.VeloProperties;
+import io.github.luminion.velo.core.VeloCoreAutoConfiguration;
 import io.github.luminion.velo.core.VeloMessageResolver;
 import io.github.luminion.velo.lock.config.VeloLockJdkAutoConfiguration;
 import io.github.luminion.velo.lock.config.VeloLockRedisConfiguration;
@@ -25,6 +26,7 @@ import org.springframework.core.env.Environment;
  * 锁自动配置实现。
  */
 @AutoConfiguration(afterName = "io.github.luminion.velo.lock.config.VeloLockRedisAutoConfiguration", after = {
+        VeloCoreAutoConfiguration.class,
         VeloLockRedissonAutoConfiguration.class,
         VeloLockRedisConfiguration.class,
         VeloLockJdkAutoConfiguration.class
@@ -40,17 +42,7 @@ public class VeloLockAutoConfiguration {
             throw new IllegalStateException("No LockHandler is available for velo.lock.backend=" + backend
                     + ". Supported backends: REDISSON, REDIS, JDK, or a custom LockHandler.");
         }
-        return new LockHandler() {
-            @Override
-            public boolean tryLock(String key) {
-                throw new IllegalStateException("No LockHandler is available. Configure a supported backend "
-                        + "or provide a custom LockHandler.");
-            }
-
-            @Override
-            public void unlock(String key) {
-            }
-        };
+        return new UnavailableLockHandler();
     }
 
     @Bean
@@ -73,5 +65,17 @@ public class VeloLockAutoConfiguration {
     public static DeferredInterceptorAdvisor lockAdvisor(Environment environment, ObjectProvider<LockAspect> lockAspect) {
         int order = Binder.get(environment).bind("velo.aspect-order.lock", Integer.class).orElse(VeloAdvisorOrder.CONCURRENCY_LOCK);
         return new DeferredInterceptorAdvisor(LockAspect.pointcut(), order, lockAspect::getObject);
+    }
+
+    private static final class UnavailableLockHandler implements LockHandler {
+        @Override
+        public boolean tryLock(String key) {
+            throw new IllegalStateException("No LockHandler is available. Configure a supported backend "
+                    + "or provide a custom LockHandler.");
+        }
+
+        @Override
+        public void unlock(String key) {
+        }
     }
 }

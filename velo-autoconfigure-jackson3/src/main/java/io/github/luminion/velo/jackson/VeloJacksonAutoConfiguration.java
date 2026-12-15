@@ -53,6 +53,7 @@ public class VeloJacksonAutoConfiguration {
 
     /** 配置应用 JSON Mapper 使用的 Velo 默认处理规则。 */
     @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer")
     static class JsonMapperBuilderCustomizerConfiguration {
 
         /**

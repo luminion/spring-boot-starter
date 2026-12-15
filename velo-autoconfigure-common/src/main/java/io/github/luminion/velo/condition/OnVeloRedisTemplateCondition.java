@@ -1,5 +1,8 @@
 package io.github.luminion.velo.condition;
 
+import io.github.luminion.velo.redis.VeloRedisTemplateResolver;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.BeanFactory;
@@ -9,11 +12,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionMessage;
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
 import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
 import org.springframework.context.annotation.ConditionContext;
+import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotationAttributes;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.util.ClassUtils;
-
-import java.util.Arrays;
 
 /**
  * Velo Redis 模板候选条件。
@@ -35,6 +37,7 @@ public class OnVeloRedisTemplateCondition extends SpringBootCondition {
         }
 
         String typeName = attrs.getString("type");
+        Class<?>[] generics = attrs.getClassArray("generics");
         String fallbackBeanName = attrs.getString("fallbackBeanName");
         Class<?> templateType;
         try {
@@ -43,37 +46,43 @@ public class OnVeloRedisTemplateCondition extends SpringBootCondition {
             return ConditionOutcome.noMatch("Redis template type " + typeName + " is not present");
         }
 
+        ResolvableType expectedType = VeloRedisTemplateResolver.resolvableType(templateType, generics);
         ConfigurableListableBeanFactory beanFactory = context.getBeanFactory();
-        String[] candidateNames = beanFactory == null
-                ? new String[0]
-                : BeanFactoryUtils.beanNamesForTypeIncludingAncestors(beanFactory, templateType, true, false);
+        List<String> candidateNames = new ArrayList<>();
+        if (beanFactory != null) {
+            for (String candidate : BeanFactoryUtils.beanNamesForTypeIncludingAncestors(
+                    beanFactory, expectedType, true, false)) {
+                if (VeloRedisTemplateResolver.isCompatibleBean(beanFactory, candidate, expectedType)) {
+                    candidateNames.add(candidate);
+                }
+            }
+        }
         ConditionMessage.Builder message = ConditionMessage.forCondition(
-                ConditionalOnVeloRedisTemplate.class, typeName
+                ConditionalOnVeloRedisTemplate.class, expectedType
         );
 
-        if (candidateNames.length == 0) {
-            return ConditionOutcome.noMatch(message.because("no candidate bean is present"));
+        if (candidateNames.isEmpty()) {
+            return ConditionOutcome.noMatch(message.because("no compatible candidate bean is present"));
         }
-        if (candidateNames.length == 1) {
-            return ConditionOutcome.match(message.because("single candidate bean " + candidateNames[0]));
+        if (candidateNames.size() == 1) {
+            return ConditionOutcome.match(message.because("single candidate bean " + candidateNames.get(0)));
         }
 
         int primaryCount = countPrimaryBeans(beanFactory, candidateNames);
         if (primaryCount == 1) {
             return ConditionOutcome.match(message.because("one @Primary candidate bean is present"));
         }
-        if (primaryCount == 0 && Arrays.asList(candidateNames).contains(fallbackBeanName)) {
+        if (primaryCount == 0 && candidateNames.contains(fallbackBeanName)) {
             return ConditionOutcome.match(message.because("using fallback bean " + fallbackBeanName));
         }
 
         log.warn("[Velo Starter] Redis template auto-configuration skipped for {} because multiple " +
                         "candidate beans are present but no unique @Primary or fallback bean can be selected: {}",
-                typeName, Arrays.toString(candidateNames));
-        return ConditionOutcome.noMatch(message.because("multiple candidate beans are ambiguous: " +
-                Arrays.toString(candidateNames)));
+                expectedType, candidateNames);
+        return ConditionOutcome.noMatch(message.because("multiple candidate beans are ambiguous: " + candidateNames));
     }
 
-    private int countPrimaryBeans(ConfigurableListableBeanFactory beanFactory, String[] candidateNames) {
+    private int countPrimaryBeans(ConfigurableListableBeanFactory beanFactory, List<String> candidateNames) {
         if (beanFactory == null) {
             return 0;
         }

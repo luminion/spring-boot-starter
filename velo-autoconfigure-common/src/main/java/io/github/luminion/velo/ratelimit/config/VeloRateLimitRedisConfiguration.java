@@ -8,17 +8,17 @@ import io.github.luminion.velo.ratelimit.support.RedisRateLimitHandler;
 import io.github.luminion.velo.redis.VeloRedisTemplateResolver;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
  * Redis 限流 Bean 配置，由各 Spring Boot 版本的自动配置入口导入。
  */
-@AutoConfiguration(after = VeloRateLimitRedissonAutoConfiguration.class)
+@Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(name = "org.springframework.data.redis.core.StringRedisTemplate")
 @ConditionalOnConcurrencyBackend(prefix = "velo.rate-limit", backend = ConcurrencyBackend.REDIS,
         autoClassNames = "org.springframework.data.redis.core.StringRedisTemplate")

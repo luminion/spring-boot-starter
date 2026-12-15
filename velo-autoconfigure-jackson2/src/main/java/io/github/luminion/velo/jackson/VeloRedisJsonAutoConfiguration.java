@@ -80,6 +80,7 @@ public class VeloRedisJsonAutoConfiguration {
                 return false;
             }
             if (type.isFinal() && !KotlinDetector.isKotlinType(rawClass)
+                    && rawClass.getPackage() != null
                     && rawClass.getPackage().getName().startsWith("java")) {
                 return false;
             }

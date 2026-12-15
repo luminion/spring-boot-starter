@@ -17,4 +17,6 @@ public @interface FeignClient {
     String name() default "";
 
     String contextId() default "";
+
+    String path() default "";
 }

@@ -11,6 +11,7 @@ import io.github.luminion.velo.xss.XssIgnore;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import tools.jackson.core.StreamWriteFeature;
@@ -43,6 +44,16 @@ class VeloJacksonAutoConfigurationTests {
                 .withBean(VeloProperties.class, VeloProperties::new)
                 .withPropertyValues("velo.redis.enabled=false")
                 .run(context -> assertThat(context).hasSingleBean(RedisSerializer.class));
+    }
+
+    @Test
+    void shouldSkipCustomizerWhenBootJacksonCustomizerIsAbsent() {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader(JsonMapperBuilderCustomizer.class))
+                .withConfiguration(AutoConfigurations.of(VeloJacksonAutoConfiguration.class))
+                .withBean(VeloProperties.class, VeloProperties::new)
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean("jsonMapperBuilderCustomizer"));
     }
 
     @Test

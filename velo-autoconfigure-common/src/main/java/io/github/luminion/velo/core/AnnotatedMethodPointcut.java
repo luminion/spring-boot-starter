@@ -156,6 +156,9 @@ public final class AnnotatedMethodPointcut extends StaticMethodMatcherPointcut {
         return names;
     }
 
+    /**
+     * 相等性仅比较方法注解匹配配置，不包含通过 {@link #setClassFilter(ClassFilter)} 替换的自定义过滤器。
+     */
     @Override
     public boolean equals(Object other) {
         if (this == other) {

@@ -17,7 +17,10 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.springframework.aop.ClassFilter;
 import org.springframework.aop.Pointcut;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.HandlerMapping;
 
@@ -40,12 +43,18 @@ public class ControllerLogAspect implements MethodInterceptor {
     }
 
     /**
-     * Controller 入口切点：类型或方法上声明了 {@link ResponseBody}（含 {@code @RestController}）的 public 方法。
+     * 匹配类型或方法上声明了 {@link ResponseBody}（含 {@code @RestController}）的 public 方法，
+     * 排除 {@link ControllerAdvice} 及其组合注解标记的类型。
      *
      * @return 静态切点
      */
     public static Pointcut pointcut() {
-        return AnnotatedMethodPointcut.forPublicMethodsOrTypes(ResponseBody.class);
+        AnnotatedMethodPointcut pointcut = AnnotatedMethodPointcut.forPublicMethodsOrTypes(ResponseBody.class);
+        ClassFilter candidates = pointcut.getClassFilter();
+        // @RestControllerAdvice 也组合了 @ResponseBody，异常处理器不属于 Controller 请求入口。
+        pointcut.setClassFilter(type -> candidates.matches(type)
+                && !AnnotatedElementUtils.hasAnnotation(type, ControllerAdvice.class));
+        return pointcut;
     }
 
     /**

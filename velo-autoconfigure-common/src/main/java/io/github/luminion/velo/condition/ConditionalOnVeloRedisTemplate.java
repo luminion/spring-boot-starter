@@ -27,6 +27,11 @@ public @interface ConditionalOnVeloRedisTemplate {
     String type();
 
     /**
+     * 候选 Bean 的期望泛型参数；为空时按原始类型匹配。
+     */
+    Class<?>[] generics() default {};
+
+    /**
      * 多候选且没有 {@code @Primary} 时，用于兼容旧版本的默认 Bean 名称。
      */
     String fallbackBeanName();

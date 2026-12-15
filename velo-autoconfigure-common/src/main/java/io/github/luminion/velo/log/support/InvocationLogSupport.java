@@ -120,8 +120,24 @@ public final class InvocationLogSupport {
         try {
             writer.write(record);
         } catch (RuntimeException error) {
-            LOGGER.warn("Invocation log writer failed for {}", singleLine(record.getTarget()));
+            LOGGER.warn("Invocation log writer failed for {}: {}",
+                    singleLine(record.getTarget()), exceptionSummary(error));
+            LOGGER.debug("Invocation log writer failed for {}", singleLine(record.getTarget()), error);
         }
+    }
+
+    /**
+     * 仅返回异常类名（及直接 cause 类名），避免将可能包含敏感请求数据的异常消息写入 WARN 日志。
+     */
+    public static String exceptionSummary(Throwable error) {
+        if (error == null) {
+            return "unknown";
+        }
+        Throwable cause = error.getCause();
+        if (cause == null || cause == error) {
+            return error.getClass().getName();
+        }
+        return error.getClass().getName() + " (caused by " + cause.getClass().getName() + ")";
     }
 
     /**
@@ -130,6 +146,9 @@ public final class InvocationLogSupport {
     private static Object sanitize(Object value, IdentityHashMap<Object, Boolean> visited, int depth) {
         if (value == null) {
             return null;
+        }
+        if (value instanceof byte[]) {
+            return "<byte[" + ((byte[]) value).length + "]>";
         }
         if (depth > 32) {
             return "[omitted]";

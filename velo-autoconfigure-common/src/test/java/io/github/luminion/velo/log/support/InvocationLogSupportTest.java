@@ -75,6 +75,14 @@ class InvocationLogSupportTest {
     }
 
     @Test
+    void summarizesByteArrayWithoutExpandingElements() {
+        byte[] payload = new byte[] {104, 105, 33};
+        assertThat(InvocationLogSupport.format(payload, String::valueOf)).isEqualTo("<byte[3]>");
+        assertThat(InvocationLogSupport.format(Collections.singletonMap("file", payload), String::valueOf))
+                .isEqualTo("{file=<byte[3]>}");
+    }
+
+    @Test
     void comparesMillisecondThresholdWithNanosecondClock() {
         assertThat(InvocationLogSupport.exceedsSlowThresholdNanos(TimeUnit.MICROSECONDS.toNanos(1500), 1))
                 .isTrue();

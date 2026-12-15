@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * Feign 同步调用的实际请求上下文；头信息保留为不可修改的快照。
@@ -24,10 +23,6 @@ public final class FeignInvocationContext {
 
     /** 当前 Feign 调用捕获的响应头快照。 */
     private Map<String, List<String>> responseHeaders;
-
-    /** Feign 客户端解析出的实例地址，供内部上下文使用。 */
-    @Setter
-    private String instanceAddress;
 
     private FeignInvocationContext() {
     }
@@ -66,9 +61,19 @@ public final class FeignInvocationContext {
     }
 
     /**
+     * 同一次 Feign 调用可能重试多次，每次发送前同时清除上一次的请求头和响应头，
+     * 避免本次采集失败时残留旧快照。
+     */
+    void beginAttempt() {
+        requestHeaders = null;
+        responseHeaders = null;
+    }
+
+    /**
      * 复制底层请求头，避免调用方后续修改影响日志快照。
      */
     public void captureRequestHeaders(Map<String, ? extends Collection<String>> headers) {
+        requestHeaders = null;
         requestHeaders = copy(headers);
     }
 
@@ -76,14 +81,15 @@ public final class FeignInvocationContext {
      * 复制底层响应头，避免调用方后续修改影响日志快照。
      */
     public void captureResponseHeaders(Map<String, ? extends Collection<String>> headers) {
+        responseHeaders = null;
         responseHeaders = copy(headers);
     }
 
     private Map<String, List<String>> copy(Map<String, ? extends Collection<String>> headers) {
         Map<String, List<String>> values = new LinkedHashMap<>();
         if (headers != null) {
-            headers.forEach(
-                    (key, value) -> values.put(key, Collections.unmodifiableList(new ArrayList<>(value))));
+            headers.forEach((key, value) -> values.put(key,
+                    value == null ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(value))));
         }
         return Collections.unmodifiableMap(values);
     }

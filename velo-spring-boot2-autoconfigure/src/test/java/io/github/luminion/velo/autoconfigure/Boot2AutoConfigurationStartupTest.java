@@ -7,6 +7,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +38,7 @@ class Boot2AutoConfigurationStartupTest {
             assertThat(context.containsBean("stringRedisTemplate")).isTrue();
             assertThat(context.containsBean("stringObjectRedisTemplate")).isTrue();
             assertThat(context.getBean("redisTemplate", RedisTemplate.class).getValueSerializer())
-                    .isSameAs(serializer);
+                    .isInstanceOf(JdkSerializationRedisSerializer.class);
             assertThat(context.getBean("stringObjectRedisTemplate", RedisTemplate.class).getValueSerializer())
                     .isSameAs(serializer);
         } finally {

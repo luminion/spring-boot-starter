@@ -119,6 +119,38 @@ class LockAspectTests {
         assertReleased(handler, "lock:async");
     }
 
+    @Test
+    void shouldKeepBusinessExceptionAndSuppressUnlockFailure() {
+        io.github.luminion.velo.lock.LockHandler failingUnlock = new io.github.luminion.velo.lock.LockHandler() {
+            @Override
+            public boolean tryLock(String key) {
+                return true;
+            }
+
+            @Override
+            public void unlock(String key) {
+                throw new IllegalArgumentException("unlock failed");
+            }
+        };
+        AspectJProxyFactory factory = new AspectJProxyFactory(new FailingLockService());
+        factory.setProxyTargetClass(true);
+        factory.addAdvisor(TestAdvisors.of(new LockAspect("lock:", new SpelFingerprinter(), failingUnlock)));
+        FailingLockService proxy = factory.getProxy();
+
+        assertThatThrownBy(() -> proxy.execute(true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("business failed")
+                .satisfies(ex -> {
+                    assertThat(ex.getSuppressed()).hasSize(1);
+                    assertThat(ex.getSuppressed()[0])
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessage("unlock failed");
+                });
+        assertThatThrownBy(() -> proxy.execute(false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("unlock failed");
+    }
+
     private static LockHandler capturingLockHandler(AtomicReference<String> capturedKey) {
         return new LockHandler() {
             @Override

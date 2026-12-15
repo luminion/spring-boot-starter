@@ -29,8 +29,4 @@ public final class InvocationLogContext {
      * Feign 配置上下文标识。
      */
     private final String contextId;
-    /**
-     * 当前已知的实际实例地址。
-     */
-    private final String instanceAddress;
 }

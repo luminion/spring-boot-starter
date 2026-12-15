@@ -68,8 +68,9 @@ class VeloRedisJsonAutoConfigurationTests {
     void shouldRestoreDtoCollectionsAndHashValuesWithTheSharedDefaultJsonSerializer() {
         runner.run(context -> {
             RedisSerializer<Object> defaults = context.getBean(RedisSerializer.class);
-            for (String name : Arrays.asList("redisTemplate", "stringObjectRedisTemplate")) {
-                RedisTemplate<?, ?> template = context.getBean(name, RedisTemplate.class);
+            assertThat(context).doesNotHaveBean("redisTemplate");
+            RedisTemplate<?, ?> template = context.getBean("stringObjectRedisTemplate", RedisTemplate.class);
+            {
                 assertThat(template.getValueSerializer()).isSameAs(defaults);
                 assertThat(template.getHashValueSerializer()).isSameAs(defaults);
                 assertThat(template.getKeySerializer()).isInstanceOf(StringRedisSerializer.class);
@@ -115,7 +116,7 @@ class VeloRedisJsonAutoConfigurationTests {
                     .doesNotHaveBean("veloRedisSerializer");
             assertThat(context.getBean("stringObjectRedisTemplate", RedisTemplate.class).getValueSerializer())
                     .isSameAs(user);
-            assertThat(context.getBean("redisTemplate", RedisTemplate.class).getValueSerializer()).isSameAs(user);
+            assertThat(context).doesNotHaveBean("redisTemplate");
         });
     }
 
@@ -124,7 +125,7 @@ class VeloRedisJsonAutoConfigurationTests {
         runner.withUserConfiguration(UserObjectSerializer.class).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(RedisSerializer.class)
                     .doesNotHaveBean("veloRedisSerializer");
-            assertThat(context.getBean("redisTemplate", RedisTemplate.class).getValueSerializer())
+            assertThat(context.getBean("stringObjectRedisTemplate", RedisTemplate.class).getValueSerializer())
                     .isSameAs(context.getBean("applicationValues"));
         });
     }
@@ -135,7 +136,7 @@ class VeloRedisJsonAutoConfigurationTests {
         runner.withBean("primary", RedisSerializer.class, () -> primary, definition -> definition.setPrimary(true))
                 .withBean("other", RedisSerializer.class, RedisSerializer::json).run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean("redisTemplate", RedisTemplate.class).getValueSerializer())
+                    assertThat(context.getBean("stringObjectRedisTemplate", RedisTemplate.class).getValueSerializer())
                             .isSameAs(primary);
                 });
         runner.withBean("redisSerializer", RedisSerializer.class, RedisSerializer::json)

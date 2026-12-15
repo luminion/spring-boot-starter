@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.ResolvableType;
 import org.springframework.data.redis.core.RedisTemplate;
 
 /**
@@ -33,12 +34,15 @@ public class VeloIdempotentRedisConfiguration {
     @ConditionalOnConcurrencyBackend(prefix = "velo.idempotent", backend = ConcurrencyBackend.REDIS,
             autoBeanTypeNames = "org.springframework.data.redis.core.RedisTemplate")
     @ConditionalOnVeloRedisTemplate(type = "org.springframework.data.redis.core.RedisTemplate",
+            generics = {Object.class, Object.class},
             fallbackBeanName = "redisTemplate")
     @ConditionalOnMissingBean(IdempotentHandler.class)
     public IdempotentHandler idempotentHandler(ObjectProvider<RedisTemplate<Object, Object>> redisTemplateProvider,
                                                ListableBeanFactory beanFactory) {
+        ResolvableType expectedType = ResolvableType.forClassWithGenerics(
+                RedisTemplate.class, Object.class, Object.class);
         RedisTemplate<Object, Object> redisTemplate = VeloRedisTemplateResolver.resolve(redisTemplateProvider, beanFactory,
-                "org.springframework.data.redis.core.RedisTemplate", "redisTemplate");
+                expectedType, "org.springframework.data.redis.core.RedisTemplate", "redisTemplate");
         return new RedisIdempotentHandler(redisTemplate);
     }
 }

@@ -26,6 +26,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.util.StringUtils;
 
 /**
  * 共用调用协调器：业务只执行一次，统一计时和阶段顺序；功能内容由独立处理器生成。
@@ -97,7 +98,9 @@ public class InvocationLogEngine {
             Selection selection = resolver.resolve(invocation);
             return selection.policies.isEmpty() ? null : new Session(invocation, selection);
         } catch (RuntimeException error) {
-            LOGGER.warn("Cannot resolve invocation logging policy for {}", invocation.getMethod().getName());
+            LOGGER.warn("Cannot resolve invocation logging policy for {}: {}",
+                    invocation.getMethod().getName(), InvocationLogSupport.exceptionSummary(error));
+            LOGGER.debug("Cannot resolve invocation logging policy for {}", invocation.getMethod().getName(), error);
             return null;
         }
     }
@@ -130,15 +133,15 @@ public class InvocationLogEngine {
         private void finish(Object result, Throwable error) {
             long elapsed = System.nanoTime() - start;
             InvocationLogEvent event = event(result, error, elapsed);
+            if (invocation.getSource() == InvocationLogSource.FEIGN) {
+                // Feign 请求头在请求构建之后才完整，置于退出日志之前并只输出最终一次尝试。
+                emit(InvocationLogFeature.REQUEST_HEADERS, event);
+            }
             emit(InvocationLogFeature.EXIT_ARGS, event);
             if (error == null) {
                 emit(InvocationLogFeature.EXIT_RESULT, event);
             } else {
                 emit(InvocationLogFeature.ERROR_LOG, event);
-            }
-            if (invocation.getSource() == InvocationLogSource.FEIGN) {
-                // Feign 请求头在请求构建之后才完整，继续只输出最终一次尝试。
-                emit(InvocationLogFeature.REQUEST_HEADERS, event);
             }
             emit(InvocationLogFeature.RESPONSE_HEADERS, event);
             emit(InvocationLogFeature.COST_LOG, event);
@@ -152,7 +155,8 @@ public class InvocationLogEngine {
             }
             InvocationLogRecord record = new InvocationLogRecord();
             record.setSource(invocation.getSource());
-            record.setTarget(invocation.getMethod().getName() + "()");
+            String target = invocation.getTarget();
+            record.setTarget(StringUtils.hasText(target) ? target : invocation.getMethod().getName() + "()");
             record.setLoggerName(invocation.getMethod().getDeclaringClass().getName());
             record.setFeature(feature);
             record.setLevel(policy.getLevel());
@@ -168,7 +172,10 @@ public class InvocationLogEngine {
                 String limitedContent = limit(singleLine, policy.getMaxLength());
                 record.setContent(limitedContent);
             } catch (RuntimeException failure) {
-                LOGGER.warn("Invocation log handler failed for {}: {}", feature, invocation.getMethod().getName());
+                LOGGER.warn("Invocation log handler failed for {}: {} ({})", feature,
+                        invocation.getMethod().getName(), InvocationLogSupport.exceptionSummary(failure));
+                LOGGER.debug("Invocation log handler failed for {}: {}", feature,
+                        invocation.getMethod().getName(), failure);
                 return;
             }
             publicContext(record);
@@ -182,7 +189,10 @@ public class InvocationLogEngine {
                 String text = contexts.get(invocation.getSource()).format(invocation, context);
                 record.setContextContent(text);
             } catch (RuntimeException failure) {
-                LOGGER.warn("Invocation log context formatting failed for {}", invocation.getMethod().getName());
+                LOGGER.warn("Invocation log context formatting failed for {}: {}",
+                        invocation.getMethod().getName(), InvocationLogSupport.exceptionSummary(failure));
+                LOGGER.debug("Invocation log context formatting failed for {}",
+                        invocation.getMethod().getName(), failure);
             }
         }
     }

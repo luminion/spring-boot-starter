@@ -26,6 +26,16 @@ class OptionalDependencyIsolationTest {
                 });
     }
 
+    /** 仅单独加载 VeloRedisAutoConfiguration 且无连接工厂时应安全跳过。 */
+    @Test
+    void shouldSkipRedisWhenLoadedStandaloneWithoutBootRedis() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(VeloRedisAutoConfiguration.class))
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean("redisTemplate")
+                        .doesNotHaveBean("stringObjectRedisTemplate"));
+    }
+
     /** MyBatis-Plus 依赖缺失时上下文仍可正常启动。 */
     @Test
     void shouldSkipMybatisPlusWhenOptionalLibraryIsMissing() {

@@ -47,23 +47,4 @@ public class VeloRedisConfiguration {
         redisTemplate.afterPropertiesSet();
         return redisTemplate;
     }
-
-    @Bean
-    @ConditionalOnMissingBean(name = "redisTemplate")
-    @ConditionalOnBean(RedisConnectionFactory.class)
-    @ConditionalOnSingleCandidate(RedisConnectionFactory.class)
-    public RedisTemplate<Object, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory,
-            ObjectProvider<RedisSerializer<Object>> redisSerializerProvider) {
-        RedisSerializer<Object> redisSerializer = redisSerializerProvider.getObject();
-        RedisTemplate<Object, Object> redisTemplate = new RedisTemplate<>();
-        redisTemplate.setConnectionFactory(redisConnectionFactory);
-        redisTemplate.setDefaultSerializer(redisSerializer);
-        redisTemplate.setKeySerializer(StringRedisSerializer.UTF_8);
-        redisTemplate.setHashKeySerializer(StringRedisSerializer.UTF_8);
-        redisTemplate.setValueSerializer(redisSerializer);
-        redisTemplate.setHashValueSerializer(redisSerializer);
-        redisTemplate.setEnableTransactionSupport(false);
-        redisTemplate.afterPropertiesSet();
-        return redisTemplate;
-    }
 }

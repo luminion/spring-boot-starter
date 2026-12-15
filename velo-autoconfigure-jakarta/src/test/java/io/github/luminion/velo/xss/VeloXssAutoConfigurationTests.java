@@ -7,7 +7,9 @@ import io.github.luminion.velo.xss.converter.XssStringConverter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.web.util.HtmlUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -89,5 +91,30 @@ class VeloXssAutoConfigurationTests {
                     assertThat(context).doesNotHaveBean(XssCleaner.class);
                     assertThat(context).doesNotHaveBean(XssStringConverter.class);
                 });
+    }
+
+    @Test
+    void shouldFailAtStartupForEscapeWithoutHtmlUtilsUnlessCustomCleanerProvided() {
+        ApplicationContextRunner nonWeb = new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(VeloCoreAutoConfiguration.class, VeloXssAutoConfiguration.class));
+        nonWeb.withClassLoader(new FilteredClassLoader(HtmlUtils.class))
+                .withPropertyValues("velo.xss.strategy=ESCAPE")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseInstanceOf(IllegalStateException.class)
+                        .hasStackTraceContaining("HtmlUtils"));
+        nonWeb.withClassLoader(new FilteredClassLoader(HtmlUtils.class.getName(), "org.jsoup"))
+                .withPropertyValues("velo.xss.strategy=ESCAPE")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseInstanceOf(IllegalStateException.class)
+                        .hasStackTraceContaining("HtmlUtils"));
+        nonWeb.withClassLoader(new FilteredClassLoader(HtmlUtils.class))
+                .withPropertyValues("velo.xss.strategy=ESCAPE")
+                .withBean(XssCleaner.class, () -> value -> value)
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(XssCleaner.class));
+        nonWeb.withClassLoader(new FilteredClassLoader(HtmlUtils.class))
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(XssCleaner.class));
+        nonWeb.withClassLoader(new FilteredClassLoader(HtmlUtils.class))
+                .withPropertyValues("velo.xss.strategy=RELAXED")
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(XssCleaner.class));
     }
 }

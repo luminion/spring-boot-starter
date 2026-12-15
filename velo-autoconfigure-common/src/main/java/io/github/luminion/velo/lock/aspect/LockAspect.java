@@ -80,11 +80,24 @@ public class LockAspect implements MethodInterceptor {
         if (!lockHandler.tryLock(key)) {
             throw new LockException(resolveMessage(lock.message()), key);
         }
+        Throwable primary = null;
         try {
             return invocation.proceed();
+        } catch (Throwable ex) {
+            primary = ex;
+            throw ex;
         } finally {
             // 在获取锁的原线程释放；Future / CompletionStage 的后续完成不属于本拦截器的持锁范围。
-            lockHandler.unlock(key);
+            try {
+                lockHandler.unlock(key);
+            } catch (Throwable unlockEx) {
+                if (primary != null) {
+                    // 解锁失败不能覆盖原始业务异常，附加到 suppressed 保留现场。
+                    primary.addSuppressed(unlockEx);
+                } else {
+                    throw unlockEx;
+                }
+            }
         }
     }
 

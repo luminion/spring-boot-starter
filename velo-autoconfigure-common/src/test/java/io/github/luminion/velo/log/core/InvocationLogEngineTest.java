@@ -227,9 +227,9 @@ class InvocationLogEngineTest {
                 }).build();
         engine.invoke(invocation, () -> "result");
         assertThat(records).extracting(InvocationLogRecord::getFeature).containsExactly(
-                InvocationLogFeature.ENTRY_ARGS, InvocationLogFeature.EXIT_RESULT, InvocationLogFeature.REQUEST_HEADERS,
+                InvocationLogFeature.ENTRY_ARGS, InvocationLogFeature.REQUEST_HEADERS, InvocationLogFeature.EXIT_RESULT,
                 InvocationLogFeature.RESPONSE_HEADERS, InvocationLogFeature.COST_LOG);
-        assertThat(records.get(2).getContent()).isEqualTo("{}");
+        assertThat(records.get(1).getContent()).isEqualTo("{}");
         assertThat(records.get(3).getContent()).isEqualTo(InvocationLogSupport.SERIALIZATION_FAILED_PAYLOAD);
         records.clear();
         engine.invoke(call("onlyHeaders", InvocationLogSource.ANNOTATION), () -> "ok");
@@ -237,20 +237,16 @@ class InvocationLogEngineTest {
     }
 
     @Test
-    void contextSnapshotsCanGainInstanceInformationAfterExecution() throws Throwable {
-        AtomicInteger stage = new AtomicInteger();
+    void feignContextKeepsClientIdentifiersOutOfDefaultLogText() throws Throwable {
         LogInvocation invocation = call("profile", InvocationLogSource.FEIGN).toBuilder()
-                .context(() -> InvocationLogContext.builder().contextId("stock")
-                        .instanceAddress(stage.get() == 0 ? null : "10.0.0.1:8080").build()).build();
-        engine.invoke(invocation, () -> {
-            stage.incrementAndGet();
-            return "result";
+                .context(() -> InvocationLogContext.builder().clientName("inventory").contextId("stock")
+                        .httpMethod("GET").path("/stock/{id}").build()).build();
+        engine.invoke(invocation, () -> "result");
+        assertThat(records).hasSizeGreaterThanOrEqualTo(2).allSatisfy(record -> {
+            assertThat(record.getContextContent()).isEqualTo("GET /stock/{id}");
+            assertThat(record.getContext().getClientName()).isEqualTo("inventory");
+            assertThat(record.getContext().getContextId()).isEqualTo("stock");
         });
-        // 默认公共块不输出客户端标识和实例地址，但出口记录携带调用后更新的上下文快照，供自定义格式化器使用。
-        assertThat(records.get(0).getContextContent()).isEmpty();
-        assertThat(records.get(1).getContextContent()).isEmpty();
-        assertThat(records.get(0).getContext().getInstanceAddress()).isNull();
-        assertThat(records.get(1).getContext().getInstanceAddress()).isEqualTo("10.0.0.1:8080");
     }
 
     @Test
@@ -310,5 +306,14 @@ class InvocationLogEngineTest {
         @InvokeLog
         @LogIgnore
         public Object ignored(Object input) { return input; }
+    }
+
+    @Test
+    void usesProvidedTargetAndFallsBackToMethodNameWhenBlank() throws Throwable {
+        engine.invoke(call("profile", InvocationLogSource.ANNOTATION).toBuilder().target("custom#op").build(), () -> "ok");
+        assertThat(records).isNotEmpty().allSatisfy(record -> assertThat(record.getTarget()).isEqualTo("custom#op"));
+        records.clear();
+        engine.invoke(call("profile", InvocationLogSource.ANNOTATION).toBuilder().target(" ").build(), () -> "ok");
+        assertThat(records).isNotEmpty().allSatisfy(record -> assertThat(record.getTarget()).isEqualTo("profile()"));
     }
 }

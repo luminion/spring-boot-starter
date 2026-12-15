@@ -17,6 +17,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -28,17 +29,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.core.DefaultParameterNameDiscoverer;
-import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.MergedAnnotation;
 import org.springframework.core.annotation.MergedAnnotations;
-import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 入口与策略解析共享的静态注解元数据；按完整功能声明覆盖并随目标类释放缓存。
  */
 public final class InvocationLogMetadata {
+    private static final String RESPONSE_BODY = "org.springframework.web.bind.annotation.ResponseBody";
+    private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
     private static final String FEIGN_CLIENT = "org.springframework.cloud.openfeign.FeignClient";
     private static final String SCHEDULED = "org.springframework.scheduling.annotation.Scheduled";
     private static final String SCHEDULES = "org.springframework.scheduling.annotation.Schedules";
@@ -77,7 +77,11 @@ public final class InvocationLogMetadata {
         Class<?> type = targetClass == null ? method.getDeclaringClass() : targetClass;
         TypeMetadata target = TYPES.get(type);
         TypeMetadata declaring = TYPES.get(method.getDeclaringClass());
-        if (target.controller || target.feign || declaring.feign) {
+        if (target.feign || declaring.feign) {
+            return false;
+        }
+        boolean publicMethod = Modifier.isPublic(method.getModifiers());
+        if (target.controller && publicMethod) {
             return false;
         }
         Method specific = AopUtils.getMostSpecificMethod(method, type);
@@ -90,8 +94,9 @@ public final class InvocationLogMetadata {
         if (!features) {
             return false;
         }
-        if (specificAnnotations.isPresent(ResponseBody.class)
-                || (originalAnnotations != null && originalAnnotations.isPresent(ResponseBody.class))) {
+        boolean methodResponseBody = specificAnnotations.isPresent(RESPONSE_BODY)
+                || (originalAnnotations != null && originalAnnotations.isPresent(RESPONSE_BODY));
+        if (methodResponseBody && publicMethod && !target.controllerAdvice) {
             return false;
         }
         return !specificAnnotations.isPresent(SCHEDULED) && !specificAnnotations.isPresent(SCHEDULES)
@@ -172,8 +177,7 @@ public final class InvocationLogMetadata {
                 parameterNames[i] = "arg" + i;
             }
         }
-        boolean automaticSource = automaticSource(specific, original, type);
-        return new Metadata(ignored, automaticSource, specific.getReturnType() == Void.TYPE,
+        return new Metadata(ignored, specific.getReturnType() == Void.TYPE,
                 parameterNames, Collections.unmodifiableMap(policies));
     }
 
@@ -218,20 +222,6 @@ public final class InvocationLogMetadata {
         return new InvocationLogPolicy(level, threshold, maxLength);
     }
 
-    private static boolean automaticSource(Method specific, Method original, Class<?> type) {
-        if (AnnotatedElementUtils.hasAnnotation(type, RestController.class)
-                || AnnotatedElementUtils.hasAnnotation(type, ResponseBody.class)
-                || AnnotatedElementUtils.hasAnnotation(specific, ResponseBody.class)
-                || AnnotatedElementUtils.hasAnnotation(original, ResponseBody.class)) {
-            return true;
-        }
-        if (TYPES.get(type).feign || TYPES.get(original.getDeclaringClass()).feign) {
-            return true;
-        }
-        MergedAnnotations annotations = MergedAnnotations.from(specific, MergedAnnotations.SearchStrategy.TYPE_HIERARCHY);
-        return annotations.isPresent(SCHEDULED) || annotations.isPresent(SCHEDULES) || annotations.isPresent(XXL_JOB);
-    }
-
     private static Map<Class<? extends Annotation>, InvocationLogFeature> features() {
         Map<Class<? extends Annotation>, InvocationLogFeature> features = new LinkedHashMap<>();
         features.put(EntryArgs.class, InvocationLogFeature.ENTRY_ARGS);
@@ -250,12 +240,16 @@ public final class InvocationLogMetadata {
      */
     private static final class TypeMetadata {
         private final boolean controller;
+        private final boolean controllerAdvice;
         private final boolean feign;
         private final boolean features;
 
         private TypeMetadata(Class<?> type) {
             MergedAnnotations annotations = MergedAnnotations.from(type, MergedAnnotations.SearchStrategy.TYPE_HIERARCHY);
-            this.controller = annotations.isPresent(RestController.class) || annotations.isPresent(ResponseBody.class);
+            // 按名称匹配也能识别 @RestController 上的元注解，非 Web 应用无需加载 Spring MVC 类型；
+            // @RestControllerAdvice 组合了 @ResponseBody，由 ControllerLogAspect 排除，此处保持一致。
+            this.controllerAdvice = annotations.isPresent(CONTROLLER_ADVICE);
+            this.controller = annotations.isPresent(RESPONSE_BODY) && !this.controllerAdvice;
             this.feign = annotations.isPresent(FEIGN_CLIENT);
             this.features = hasFeature(annotations);
         }
@@ -268,15 +262,13 @@ public final class InvocationLogMetadata {
 
     static final class Metadata {
         final boolean ignored;
-        final boolean automaticSource;
         final boolean voidResult;
         final String[] parameterNames;
         final Map<InvocationLogFeature, InvocationLogPolicy> annotations;
 
-        Metadata(boolean ignored, boolean automaticSource, boolean voidResult,
+        Metadata(boolean ignored, boolean voidResult,
                 String[] parameterNames, Map<InvocationLogFeature, InvocationLogPolicy> annotations) {
             this.ignored = ignored;
-            this.automaticSource = automaticSource;
             this.voidResult = voidResult;
             this.parameterNames = parameterNames;
             this.annotations = annotations;

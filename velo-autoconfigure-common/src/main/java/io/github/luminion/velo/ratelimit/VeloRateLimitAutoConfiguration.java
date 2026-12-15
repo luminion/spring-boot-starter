@@ -2,6 +2,7 @@ package io.github.luminion.velo.ratelimit;
 
 import io.github.luminion.velo.ConcurrencyBackend;
 import io.github.luminion.velo.VeloProperties;
+import io.github.luminion.velo.core.VeloCoreAutoConfiguration;
 import io.github.luminion.velo.core.VeloMessageResolver;
 import io.github.luminion.velo.spi.Fingerprinter;
 import io.github.luminion.velo.ratelimit.aspect.RateLimitAspect;
@@ -22,6 +23,7 @@ import org.springframework.core.env.Environment;
  * 限流自动配置实现。
  */
 @AutoConfiguration(afterName = "io.github.luminion.velo.ratelimit.config.VeloRateLimitRedisAutoConfiguration", after = {
+        VeloCoreAutoConfiguration.class,
         io.github.luminion.velo.ratelimit.config.VeloRateLimitRedissonAutoConfiguration.class,
         io.github.luminion.velo.ratelimit.config.VeloRateLimitRedisConfiguration.class,
         io.github.luminion.velo.ratelimit.config.VeloRateLimitGuavaAutoConfiguration.class
@@ -37,10 +39,7 @@ public class VeloRateLimitAutoConfiguration {
             throw new IllegalStateException("No RateLimitHandler is available for velo.rate-limit.backend="
                     + backend + ". Supported backends: REDISSON, REDIS, GUAVA, or a custom RateLimitHandler.");
         }
-        return (key, qps) -> {
-            throw new IllegalStateException("No RateLimitHandler is available. Configure a supported backend "
-                    + "or provide a custom RateLimitHandler.");
-        };
+        return new UnavailableRateLimitHandler();
     }
 
     @Bean
@@ -63,5 +62,13 @@ public class VeloRateLimitAutoConfiguration {
     public static DeferredInterceptorAdvisor rateLimitAdvisor(Environment environment, ObjectProvider<RateLimitAspect> rateLimitAspect) {
         int order = Binder.get(environment).bind("velo.aspect-order.rate-limit", Integer.class).orElse(VeloAdvisorOrder.CONCURRENCY_RATE_LIMIT);
         return new DeferredInterceptorAdvisor(RateLimitAspect.pointcut(), order, rateLimitAspect::getObject);
+    }
+
+    private static final class UnavailableRateLimitHandler implements RateLimitHandler {
+        @Override
+        public boolean tryAcquire(String key, int qps) {
+            throw new IllegalStateException("No RateLimitHandler is available. Configure a supported backend "
+                    + "or provide a custom RateLimitHandler.");
+        }
     }
 }

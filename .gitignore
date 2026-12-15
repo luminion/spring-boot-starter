@@ -36,6 +36,6 @@ build/
 .codex
 AGENTS.md
 CLAUDE.md
-/plans/*
+plans
 docs
 CONTEXT.md

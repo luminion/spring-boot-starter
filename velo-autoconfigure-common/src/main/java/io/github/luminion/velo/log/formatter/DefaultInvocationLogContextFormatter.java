@@ -14,8 +14,8 @@ import java.util.StringJoiner;
  *     <li>Feign：{@code HTTP方法 路径}，例如 {@code GET /users/{id}}，入口和出口日志一致，按路径即可定位；</li>
  *     <li>普通方法和任务入口没有公共块。</li>
  * </ul>
- * Feign 的客户端名称、contextId 和实际实例地址仍保存在 {@link InvocationLogContext} 中，默认不输出；
- * 需要时可通过自定义 {@link InvocationLogContextFormatter} 追加。
+ * Feign 的客户端名称和 contextId 保存在 {@link InvocationLogContext} 中。
+ * 需要输出时可通过自定义 {@link InvocationLogContextFormatter} 追加。
  */
 public final class DefaultInvocationLogContextFormatter implements InvocationLogContextFormatter {
     private final InvocationLogSource source;

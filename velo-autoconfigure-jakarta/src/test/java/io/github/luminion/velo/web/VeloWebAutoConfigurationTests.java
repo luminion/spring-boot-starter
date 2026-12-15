@@ -14,6 +14,7 @@ import io.github.luminion.velo.log.model.InvocationLogRecord;
 import io.github.luminion.velo.log.spi.LogValueFormatter;
 import io.github.luminion.velo.trace.HeaderTraceContextResolver;
 import io.github.luminion.velo.trace.VeloTraceAutoConfiguration;
+import io.github.luminion.velo.web.exception.VeloValidationWebExceptionHandler;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
 import java.util.ArrayList;
@@ -22,11 +23,16 @@ import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.HandlerMapping;
@@ -64,6 +70,38 @@ class VeloWebAutoConfigurationTests {
                             .hasSingleBean(InvocationLogEngine.class)
                             .hasSingleBean(LogValueFormatter.class);
                 });
+    }
+
+    @Test
+    void controllerLoggingSkipsFinalAdviceButKeepsResponseBodyMethods() {
+        runner.withConfiguration(AutoConfigurations.of(AopAutoConfiguration.class))
+                .withBean(FinalAdvice.class)
+                .withBean(ResponseEndpoint.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(AopUtils.isAopProxy(context.getBean(FinalAdvice.class))).isFalse();
+                    assertThat(AopUtils.canApply(ControllerLogAspect.pointcut(), VeloValidationWebExceptionHandler.class))
+                            .isFalse();
+                    assertThat(AopUtils.isAopProxy(context.getBean(ResponseEndpoint.class))).isTrue();
+                });
+    }
+
+    @RestControllerAdvice
+    static final class FinalAdvice {
+        @ExceptionHandler(IllegalArgumentException.class)
+        public String handle(IllegalArgumentException cause) {
+            return cause.getMessage();
+        }
+    }
+
+    static class ResponseEndpoint {
+        /**
+         * 验证仅在方法声明响应体的入口仍能记录日志。
+         */
+        @ResponseBody
+        public String message() {
+            return "ok";
+        }
     }
 
     @Test
