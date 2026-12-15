@@ -11,6 +11,7 @@ import io.github.luminion.velo.lock.support.RedissonLockHandler;
 import io.github.luminion.velo.test.TestStringRedisTemplate;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -154,6 +155,51 @@ class VeloLockAutoConfigurationTests {
                 .withPropertyValues("velo.lock.backend=jdk")
                 .run(context -> assertThat(context.getBean(LockHandler.class))
                         .isInstanceOf(JdkLockHandler.class));
+    }
+
+    @Test
+    void shouldUseRedisLockHandlerWhenStringRedisTemplateIsProvidedByFactoryBean() {
+        contextRunner
+                .withUserConfiguration(StringRedisTemplateFactoryBeanConfiguration.class)
+                .run(context -> assertThat(context.getBean(LockHandler.class))
+                        .isInstanceOf(RedisLockHandler.class));
+        contextRunner
+                // Spring 在 allowEagerInit=false 条件阶段通过 factoryBeanObjectType 识别 FactoryBean<Object> 的产品类型。
+                .withBean("stringRedisTemplate", ObjectStringRedisTemplateFactoryBean.class,
+                        ObjectStringRedisTemplateFactoryBean::new,
+                        bd -> bd.setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, StringRedisTemplate.class))
+                .run(context -> assertThat(context.getBean(LockHandler.class))
+                        .isInstanceOf(RedisLockHandler.class));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class StringRedisTemplateFactoryBeanConfiguration {
+        @Bean
+        FactoryBean<StringRedisTemplate> stringRedisTemplate() {
+            return new FactoryBean<StringRedisTemplate>() {
+                @Override
+                public StringRedisTemplate getObject() {
+                    return new TestStringRedisTemplate();
+                }
+
+                @Override
+                public Class<?> getObjectType() {
+                    return StringRedisTemplate.class;
+                }
+            };
+        }
+    }
+
+    static class ObjectStringRedisTemplateFactoryBean implements FactoryBean<Object> {
+        @Override
+        public Object getObject() {
+            return new TestStringRedisTemplate();
+        }
+
+        @Override
+        public Class<?> getObjectType() {
+            return StringRedisTemplate.class;
+        }
     }
 
     @Test

@@ -32,8 +32,8 @@ final class FeignClientMetadataResolver {
         // 标准 OpenFeign 契约禁止在 @FeignClient 接口上叠加类级 @RequestMapping，此处仅读取声明类。
         RequestMapping classMapping = AnnotatedElementUtils.findMergedAnnotation(method.getDeclaringClass(), RequestMapping.class);
         RequestMapping methodMapping = AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
-        String basePath = joinPath(clientPath, resolver.apply(extractFirstPath(classMapping)));
-        String path = joinPath(basePath, resolver.apply(extractFirstPath(methodMapping)));
+        String basePath = joinPath(clientPath, resolver.apply(extractFirstPath(classMapping)), true);
+        String path = joinPath(basePath, resolver.apply(extractFirstPath(methodMapping)), false);
         String httpMethod = extractHttpMethod(method);
         return new FeignRequestMetadata(httpMethod, path);
     }
@@ -59,12 +59,12 @@ final class FeignClientMetadataResolver {
         return "";
     }
 
-    private static String joinPath(String classPath, String methodPath) {
+    private static String joinPath(String classPath, String methodPath, boolean stripTrailingSlash) {
         if (!StringUtils.hasText(classPath) && !StringUtils.hasText(methodPath)) {
             return "";
         }
-        String normalizedClassPath = normalizePath(classPath);
-        String normalizedMethodPath = normalizePath(methodPath);
+        String normalizedClassPath = normalizePath(classPath, true);
+        String normalizedMethodPath = normalizePath(methodPath, stripTrailingSlash);
         if (!StringUtils.hasText(normalizedClassPath)) {
             return normalizedMethodPath;
         }
@@ -74,13 +74,13 @@ final class FeignClientMetadataResolver {
         if ("/".equals(normalizedClassPath)) {
             return normalizedMethodPath;
         }
-        if ("/".equals(normalizedMethodPath)) {
+        if (stripTrailingSlash && "/".equals(normalizedMethodPath)) {
             return normalizedClassPath;
         }
         return normalizedClassPath + normalizedMethodPath;
     }
 
-    private static String normalizePath(String path) {
+    private static String normalizePath(String path, boolean stripTrailingSlash) {
         if (!StringUtils.hasText(path)) {
             return "";
         }
@@ -91,7 +91,7 @@ final class FeignClientMetadataResolver {
         while (normalized.contains("//")) {
             normalized = normalized.replace("//", "/");
         }
-        if (normalized.length() > 1 && normalized.endsWith("/")) {
+        if (stripTrailingSlash && normalized.length() > 1 && normalized.endsWith("/")) {
             normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;

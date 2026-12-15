@@ -2,6 +2,8 @@ package io.github.luminion.velo.redis;
 
 import java.lang.reflect.WildcardType;
 import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryUtils;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
@@ -100,14 +102,41 @@ public final class VeloRedisTemplateResolver {
         if (beanFactory == null || !beanFactory.containsBean(beanName)) {
             return false;
         }
-        BeanDefinition definition = findBeanDefinition(beanFactory, beanName);
+        // 无泛型目标（如 StringRedisTemplate）不存在擦除问题，直接沿用 Spring 原生匹配（含各类 FactoryBean）。
+        if (!expectedType.hasGenerics()) {
+            return beanFactory.isTypeMatch(beanName, expectedType);
+        }
+        String definitionName = BeanFactoryUtils.transformedBeanName(beanName);
+        BeanDefinition definition = findBeanDefinition(beanFactory, definitionName);
         if (definition != null) {
             ResolvableType declared = definition.getResolvableType();
-            if (declared != ResolvableType.NONE && !isCompatibleType(expectedType, declared)) {
-                return false;
+            if (declared != ResolvableType.NONE) {
+                Class<?> rawExpected = expectedType.resolve();
+                declared = unwrapFactoryBeanProduct(beanName, rawExpected, declared);
+                Class<?> rawDeclared = declared.resolve();
+                // 仅当声明类型明确是目标原始类型的子类型时校验泛型，避免误拒 FactoryBean<Object>（如 ProxyFactoryBean）。
+                if (rawExpected != null && rawDeclared != null
+                        && rawExpected.isAssignableFrom(rawDeclared)
+                        && !isCompatibleType(expectedType, declared)) {
+                    return false;
+                }
             }
         }
         return beanFactory.isTypeMatch(beanName, expectedType);
+    }
+
+    private static ResolvableType unwrapFactoryBeanProduct(String beanName,
+                                                           Class<?> rawExpected,
+                                                           ResolvableType declared) {
+        if (rawExpected == null || BeanFactoryUtils.isFactoryDereference(beanName)
+                || FactoryBean.class.isAssignableFrom(rawExpected)) {
+            return declared;
+        }
+        Class<?> rawDeclared = declared.resolve();
+        if (rawDeclared != null && FactoryBean.class.isAssignableFrom(rawDeclared)) {
+            return declared.as(FactoryBean.class).getGeneric(0);
+        }
+        return declared;
     }
 
     private static boolean isCompatibleType(ResolvableType expectedType, ResolvableType declared) {

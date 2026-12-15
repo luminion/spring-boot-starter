@@ -16,6 +16,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ResourceLoader;
+import org.springframework.util.ClassUtils;
 
 /**
  * XSS 自动配置。
@@ -27,6 +29,14 @@ import org.springframework.context.annotation.Configuration;
 public class VeloXssAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(VeloXssAutoConfiguration.class);
+    private static final String HTML_UTILS_CLASS = "org.springframework.web.util.HtmlUtils";
+
+    private static void requireHtmlUtilsForEscape(XssStrategy strategy, ClassLoader classLoader) {
+        if (strategy == XssStrategy.ESCAPE && !ClassUtils.isPresent(HTML_UTILS_CLASS, classLoader)) {
+            throw new IllegalStateException("[Velo Starter] XSS strategy ESCAPE requires " + HTML_UTILS_CLASS
+                    + " (spring-web). Add spring-web or provide a custom XssCleaner bean.");
+        }
+    }
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.jsoup.Jsoup")
@@ -36,8 +46,11 @@ public class VeloXssAutoConfiguration {
         /** 注册基于 jsoup 的 XSS 清洗器。 */
         @Bean
         @ConditionalOnMissingBean
-        public XssCleaner xssCleaner(VeloProperties properties) {
-            return new JsoupXssCleaner(properties.getXss().getStrategy());
+        public XssCleaner xssCleaner(VeloProperties properties, ResourceLoader resourceLoader) {
+            XssStrategy strategy = properties.getXss().getStrategy();
+            // JsoupXssCleaner 在 ESCAPE 策略下同样委托 Spring HtmlUtils.htmlEscape。
+            requireHtmlUtilsForEscape(strategy, resourceLoader.getClassLoader());
+            return new JsoupXssCleaner(strategy);
         }
     }
 
@@ -59,7 +72,8 @@ public class VeloXssAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         @ConditionalOnProperty(prefix = "velo.xss", name = "strategy", havingValue = "ESCAPE")
-        public XssCleaner xssCleaner() {
+        public XssCleaner xssCleaner(ResourceLoader resourceLoader) {
+            requireHtmlUtilsForEscape(XssStrategy.ESCAPE, resourceLoader.getClassLoader());
             return new SpringHtmlEscapeXssCleaner();
         }
     }

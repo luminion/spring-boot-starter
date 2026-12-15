@@ -12,6 +12,7 @@ import io.github.luminion.velo.redis.VeloRedisTemplateResolver;
 import io.github.luminion.velo.spi.Fingerprinter;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RedissonClient;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -253,6 +254,84 @@ class VeloIdempotentAutoConfigurationTests {
             RedisTemplate<String, Long> template = new RedisTemplate<>();
             template.setConnectionFactory(mock(RedisConnectionFactory.class));
             return template;
+        }
+    }
+
+    @Test
+    void shouldSupportCompatibleFactoryBeanAndRejectIncompatibleFactoryBean() {
+        contextRunner
+                .withUserConfiguration(CompatibleFactoryBeanConfiguration.class)
+                .run(context -> assertThat(context.getBean(IdempotentHandler.class))
+                        .isInstanceOf(RedisIdempotentHandler.class));
+        contextRunner
+                // Spring 在 allowEagerInit=false 条件阶段通过 factoryBeanObjectType 识别 FactoryBean<Object> 的产品类型。
+                .withBean("redisTemplate", ObjectRedisTemplateFactoryBean.class, ObjectRedisTemplateFactoryBean::new,
+                        bd -> bd.setAttribute(FactoryBean.OBJECT_TYPE_ATTRIBUTE, RedisTemplate.class))
+                .run(context -> assertThat(context.getBean(IdempotentHandler.class))
+                        .isInstanceOf(RedisIdempotentHandler.class));
+        contextRunner
+                .withUserConfiguration(IncompatibleFactoryBeanConfiguration.class)
+                .withPropertyValues("velo.idempotent.backend=redis")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseInstanceOf(IllegalStateException.class)
+                        .hasStackTraceContaining("velo.idempotent.backend=REDIS"));
+        try (AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(
+                IncompatibleFactoryBeanConfiguration.class)) {
+            assertThat(ctx.getBean("redisTemplate")).isNotNull();
+            ResolvableType expected = ResolvableType.forClassWithGenerics(
+                    RedisTemplate.class, Object.class, Object.class);
+            assertThat(VeloRedisTemplateResolver.isCompatibleBean(ctx.getBeanFactory(), "redisTemplate", expected))
+                    .isFalse();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class CompatibleFactoryBeanConfiguration {
+        @Bean
+        FactoryBean<RedisTemplate<Object, Object>> redisTemplate() {
+            return new FactoryBean<RedisTemplate<Object, Object>>() {
+                @Override
+                public RedisTemplate<Object, Object> getObject() {
+                    return new TestRedisTemplate();
+                }
+
+                @Override
+                public Class<?> getObjectType() {
+                    return RedisTemplate.class;
+                }
+            };
+        }
+    }
+
+    static class ObjectRedisTemplateFactoryBean implements FactoryBean<Object> {
+        @Override
+        public Object getObject() {
+            return new TestRedisTemplate();
+        }
+
+        @Override
+        public Class<?> getObjectType() {
+            return RedisTemplate.class;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class IncompatibleFactoryBeanConfiguration {
+        @Bean
+        FactoryBean<RedisTemplate<String, Long>> redisTemplate() {
+            return new FactoryBean<RedisTemplate<String, Long>>() {
+                @Override
+                public RedisTemplate<String, Long> getObject() {
+                    RedisTemplate<String, Long> template = new RedisTemplate<>();
+                    template.setConnectionFactory(mock(RedisConnectionFactory.class));
+                    return template;
+                }
+
+                @Override
+                public Class<?> getObjectType() {
+                    return RedisTemplate.class;
+                }
+            };
         }
     }
 }

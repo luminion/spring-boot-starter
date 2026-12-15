@@ -442,6 +442,33 @@ class VeloFeignAutoConfigurationTests {
     });
   }
 
+  @Test
+  void preservesTrailingSlashOnMethodMappingWhileTrimmingClientPrefix() throws Exception {
+    assertThat(FeignClientMetadataResolver.resolveRequestMetadata(
+        TrailingSlashClient.class.getMethod("items"), "/api", value -> value).getPath())
+        .isEqualTo("/api/items/");
+    assertThat(FeignClientMetadataResolver.resolveRequestMetadata(
+        TrailingSlashClient.class.getMethod("root"), "/api/", value -> value).getPath())
+        .isEqualTo("/api/");
+    assertThat(FeignClientMetadataResolver.resolveRequestMetadata(
+        TrailingSlashClient.class.getMethod("empty"), "/api/", value -> value).getPath())
+        .isEqualTo("/api");
+    assertThat(FeignClientMetadataResolver.resolveRequestMetadata(
+        TrailingSlashClient.class.getMethod("root"), "", value -> value).getPath())
+        .isEqualTo("/");
+  }
+
+  interface TrailingSlashClient {
+    @GetMapping("/items/")
+    String items();
+
+    @GetMapping("/")
+    String root();
+
+    @GetMapping("")
+    String empty();
+  }
+
   @FeignClient(name = "items", path = "${api.prefix}")
   interface PlaceholderMethodClient {
     @GetMapping("${probe.method}")
