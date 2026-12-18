@@ -5,7 +5,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/luminion/spring-boot-starter?style=social)](https://github.com/luminion/spring-boot-starter)
 
 Velo Spring Boot Starter 是一组低侵入的 Spring Boot 自动配置扩展。
-项目通过 `velo.*` 管理扩展能力，原生缓存通用设置沿用 `spring.cache.*`，围绕并发控制、缓存、Jackson、Redis、MyBatis-Plus、Excel、日志、XSS 以及 Web MVC 常用增强提供开箱能力。
+项目通过 `velo.*` 管理扩展能力，原生缓存通用设置沿用 `spring.cache.*`，围绕并发控制、缓存、Jackson、Redis、MyBatis-Plus、日志、XSS 以及 Web MVC 常用增强提供开箱能力。
 
 
 首次接入可先查看 [版本与兼容性](#版本与兼容性) 和 [Maven 依赖](#maven-依赖)。
@@ -19,7 +19,6 @@ Velo Spring Boot Starter 是一组低侵入的 Spring Boot 自动配置扩展。
 - 提供 Jackson 日期时间、超大整数、枚举派生字段、字符串转换增强
 - 提供 MyBatis-Plus 分页、乐观锁、防全表更新拦截器自动注册
 - 提供 RedisTemplate 序列化风格统一能力
-- 提供 Excel 扩展 converter 自动注册和 helper 工具类
 - 提供注解日志、Controller 请求日志、XSS 清洗和 Web MVC 日期绑定增强
 - 提供可选启动横幅，展示各能力开关及实际后端状态
 
@@ -79,7 +78,6 @@ velo:
 | MyBatis-Plus 拦截器 | 开启 | 关闭 | 自动补充分页、乐观锁、防全表更新 |
 | RedisTemplate 自动补齐 | 开启 | 关闭 | 依赖 Redis classpath 与连接工厂 |
 | Redis Cache 自动补齐 | 开启 | 关闭 | 依赖 Spring Cache / Redis 条件 |
-| Excel converter 自动注册 | 开启 | 关闭 | helper 工具类不受影响 |
 
 无侵入模式仍保留或独立生效的能力：
 
@@ -89,7 +87,6 @@ velo:
 | `@Idempotent` / `@RateLimit` / `@Lock` | 保留 | 注解驱动能力不由 `velo.opinionated` 默认关闭，仍需对应后端依赖 |
 | `@InvokeLog` | 保留 | 方法级显式日志仍可用；Controller/Feign 自动日志默认关闭 |
 | XSS / CORS | 默认关闭，显式配置可开启 | 两者本身默认关闭，不依赖无侵入模式额外处理 |
-| Excel Helper | 保留 | 手工调用 Helper 不受全局 converter 注册开关影响 |
 | Spring Boot 官方自动配置 | 不受影响 | 无侵入模式只注入 `velo.*` 的最低优先级默认值 |
 
 无侵入模式下，如果需要重新启用某项全局增强，显式配置对应开关即可覆盖默认关闭值，例如：
@@ -101,9 +98,6 @@ velo:
     enabled: true
   cache:
     enabled: true
-  excel:
-    converters:
-      enabled: true
 ```
 
 
@@ -152,10 +146,12 @@ Velo 组件可直接从 Maven Central 获取，无需额外仓库配置。示例
 | Starter | 当前依赖线 | 支持的 Spring Boot 范围 | 编译 / 运行 JDK | 说明 |
 | --- | --- | --- | --- | --- |
 | `velo-spring-boot2-starter` | 2.7.18 | Boot 2.7.x | Java 8 及以上 | Boot 2.6.x 及以下版本不在当前支持范围内 |
-| `velo-spring-boot3-starter` | 3.5.9 | Boot 3.2.x 及以上的 3.x 版本 | Java 17 及以上 | Boot 3.0.x、3.1.x 不在当前支持范围内 |
-| `velo-spring-boot4-starter` | 4.0.5 | Boot 4.0.x | Java 17 及以上 | 使用 Boot 4 适配模块时不能使用 Java 8 |
+| `velo-spring-boot3-starter` | 3.5.9 | Boot 3.5.x  | Java 17 及以上 | Boot 3.5.x 及以下版本不在当前支持范围内 |
+| `velo-spring-boot4-starter` | 4.2.0 | Boot 4.0.x 至 4.2.x | Java 17 及以上 | 已在 4.0.5、4.1.1 和 4.2.0 上验证部分功能 |
 
 以上范围是当前项目的构建和 API 适配边界；未列出的 Spring Boot 小版本不承诺兼容。Boot 2、Boot 3、Boot 4 Starter 分别依赖对应版本的适配模块，引入 Boot 2 Starter 不会因为根 POM 的 `<modules>` 配置而自动引入 Boot 3 或 Boot 4 模块。
+
+**升级注意事项**　Velo 已移除 Excel 自动配置、转换器、Helper、`velo.excel.*` 和相关依赖版本管理。使用 EasyExcel、FastExcel 或 Fesod 的应用需自行管理依赖，并在创建读写器时注册所需转换器。使用 `VeloProperties.getExcel()` 的代码需改为读取应用自己的配置。原先调用 `WebUtils.getExcelOutputStream` 的代码可改用 `setDownloadHeader` 和 `getResponseOutputStream`。
 
 ### AOP 依赖
 
@@ -213,7 +209,7 @@ Spring Boot 的 `spring.threads.virtual.enabled` 虚拟线程自动配置从 Boo
 | --- | --- | --- | --- |
 | 2.7 | 3.40.0 | `redisson-spring-data-27` | `RedissonAutoConfigurationV2` |
 | 3.5（BOM 默认） | 3.50.0 | `redisson-spring-data-35` | `RedissonAutoConfigurationV2` |
-| 4.0 | 4.3.1 | `redisson-spring-data-40` | `RedissonAutoConfigurationV4` |
+| 4.2（BOM 默认） | 4.3.1 | `redisson-spring-data-40` | `RedissonAutoConfigurationV4` |
 
 Boot 3.2 / 3.3 / 3.4 应排除 Redisson starter 默认的 data-35，分别补充同版本的 `redisson-spring-data-32` / `33` / `34`；Boot 3 BOM 也管理这些组件的版本。
 
@@ -381,80 +377,7 @@ Boot 3.2+ / 4 如需根据每条数据动态计算 TTL，可在上述配置中�
 - 抖动只影响实际写入 Redis 的过期时间，不改变 `spring.cache.redis.time-to-live` / `velo.cache.ttl.<cacheName>` 的配置语义；不过期的条目不会应用抖动，开启统计不会关闭抖动。显式开启抖动时也会包装用户提供的 writer；后续自定义器替换 writer 时，以最终 writer 的行为为准
 - TTL 抖动用于分散大量条目的过期时间，不能保证同一个热点 key 在并发缓存未命中时只回源一次；默认非锁定 RedisCacheWriter 不提供跨应用实例的防击穿保证
 
-### 2. Excel 自动配置
-
-默认写出类型与 Velo Jackson 默认策略一致：Long / BigInteger / BigDecimal 使用文本，Float / Double 使用数值，Boolean 使用布尔单元格。读取仍支持字符串形式的数字及“是/否”等布尔输入。日期默认拒绝非法日历日期，显式格式配置仍优先。
-
-Velo 提供两层能力：
-
-- Excel helper 工具类，随依赖引入即可直接使用
-- 扩展 converter 自动注册默认开启，可通过 `velo.excel.converters.enabled=false` 显式关闭
-
-可选额外依赖，按实际使用的库引入：
-
-```xml
-<dependency>
-    <groupId>com.alibaba</groupId>
-    <artifactId>easyexcel</artifactId>
-</dependency>
-```
-
-```xml
-<dependency>
-    <groupId>cn.idev.excel</groupId>
-    <artifactId>fastexcel</artifactId>
-</dependency>
-```
-
-```xml
-<dependency>
-    <groupId>org.apache.fesod</groupId>
-    <artifactId>fesod-sheet</artifactId>
-</dependency>
-```
-
-关键配置：
-
-```yaml
-velo:
-  excel:
-    converters:
-      enabled: true
-      boolean-enabled: true
-      long-enabled: true
-      float-enabled: true
-      double-enabled: true
-      big-integer-enabled: true
-      big-decimal-enabled: true
-      date-enabled: true
-      local-date-time-enabled: true
-      local-date-enabled: true
-      local-time-enabled: true
-```
-
-使用示例：
-
-```java
-List<Converter<?>> converters = EasyExcelHelper.createExtraConverters(
-        "yyyy-MM-dd",
-        "HH:mm:ss",
-        "yyyy-MM-dd HH:mm:ss",
-        "GMT+8"
-);
-
-EasyExcelHelper.registerConverters(converters);
-```
-
-说明：
-
-- `velo.excel.converters.enabled` 默认开启；设为 `false` 时关闭 starter 的 converter 自动注册，不影响 helper 手工调用
-- Excel 自动配置本身没有重复的总开关；starter 会根据 classpath 自动尝试向 EasyExcel、FastExcel、Fesod 注册扩展 converters
-- 时间、日期、时区格式统一复用 `velo.date-time-format.*`
-- 内置日期转换器用于全局替换 Excel 库的默认转换器，导出时直接使用上述全局格式，不合并 Excel 字段上的 `@DateTimeFormat`。需要沿用 Excel 库的字段格式行为时，请自行关闭相应的 `velo.excel.converters.date-enabled`、`local-date-time-enabled`、`local-date-enabled`、`local-time-enabled`，或设置 `velo.excel.converters.enabled=false` 关闭全部自动注册；也可为业务 Reader/Writer 显式提供自定义 converter
-- `createExtraConverters(...)` 返回独立的可变列表；需要追加自定义 converter 时，可在调用 `registerConverters(...)` 前直接使用 `converters.add(...)`
-- 如果你只想手工控制注册时机，也可以直接使用 `EasyExcelHelper`、`FastExcelHelper`、`FesodExcelHelper`
-
-### 3. 幂等
+### 2. 幂等
 
 `@Idempotent` 用于防重复提交，需要 Caffeine、Redis 或 Redisson 后端。
 
@@ -515,7 +438,7 @@ public void submitOrder(Long userId) {
 >
 > 若需要「同一时刻只能执行一次」的互斥语义（如系统级初始化），使用 `@Lock`；防重复窗口限制的是一段时间内再次进入。
 
-### 4. 限流
+### 3. 限流
 
 `@RateLimit` 用于方法级限流，适合接口限流、用户维度限流和资源维度限流。
 
@@ -575,7 +498,7 @@ public Object query(Long userId) {
 
 > 如果期望每个用户 / 每个资源独立限流，请通过 `value` 指定对应业务标识。限流限制的是调用速率，不提供防重复提交或互斥。
 
-### 5. 锁
+### 4. 锁
 
 `@Lock` 提供方法级互斥能力，适合支付、状态流转、扣减等需要串行化的业务场景。
 
@@ -628,7 +551,7 @@ public void pay(Long orderId) {
 - 显式注解 `prefix` 替代方法指纹：支付与取消等不同方法使用 `@Lock(prefix = "order", value = "#orderId")` 时，相同订单共享 `lock:order:123` 这把锁；`@Lock(prefix = "order")` 则使所有这些调用共享 `lock:order`，不拼接参数
 - 配置项 `velo.lock.prefix` 默认 `lock:`，是功能的全局键前缀，注解的资源前缀不替代它。跨应用共享需要使用相同键配置与同一分布式后端；JDK 后端的共享范围仅限同一处理器所在 JVM
 
-### 6. 并发控制组合顺序
+### 5. 并发控制组合顺序
 
 这三项功能不创建 Velo 自己的定时清理任务、续期任务、轮询或后台线程。Guava / Caffeine 的过期和维护交给原生缓存，Redis 的过期交给服务端。JDK / Redisson 锁调用原生无等待的 `tryLock()`，Redis 锁只发送一次 `SET NX`。Redisson 看门狗和 Redis 客户端网络线程仍由第三方管理；Caffeine 原生维护可能使用公共线程池，因此不代表整个应用没有后台线程。
 
@@ -678,7 +601,11 @@ JDK 锁和 Redis 锁的本地记录只保存活跃调用，不随历史业务 ke
 - 替换实现时定义同类型的拦截器 Bean 即可，对应 Advisor 会自动使用它
 - 升级说明：这些类不再是 `@Aspect`，带 `order` 参数的构造函数已删除，`InvokeLogAspect` 也不再实现 `Advisor`。手动组装代理时改用 `new DefaultPointcutAdvisor(LockAspect.pointcut(), lockAspect)` 这类写法
 
-### 7. 日志
+### 6. 日志
+
+Spring Boot 读取应用配置后，Velo 依次处理无侵入模式、文本日志日期和 TraceId。默认日期格式为 `yyyy-MM-dd HH:mm:ss.SSS`，日志级别模板为 `%5p [%X{traceId}]`。应用显式设置的 `logging.pattern.dateformat`、`logging.pattern.level` 优先。
+
+`velo.log.enabled=false` 关闭日期增强，链路追踪仍可独立使用。设置 `velo.trace.logging-pattern-enabled=false` 可以只关闭日志级别模板增强，保留 MDC 和响应头。自定义模板需要显示 TraceId 时，请自行引用 `%X{traceId}` 或配置的 MDC 键。
 
 功能注解可独立接入普通方法日志，也可组成业务自定义注解。功能注解位于 `io.github.luminion.velo.log.annotation`；唯一内置组合 `InvokeLog` 位于 `io.github.luminion.velo.log.annotation.composed`。Controller、Feign 默认都使用这个组合，用户可以通过配置替换为自己的组合，无需再提供内容相同的 ControllerLog / FeignLog。
 
@@ -1084,7 +1011,6 @@ public Object list(LocalDate date, LocalDateTime createTime, Date paidAt) {
 未显式指定格式时，`Date` 会先按 `velo.date-time-format.date-time` 解析，失败后再按
 `velo.date-time-format.date` 解析；日期-only 输入会按配置时区转换为当天 `00:00:00`。
 字段或参数上的 Spring `@DateTimeFormat`、Jackson `@JsonFormat` 等显式格式优先于 Starter 默认格式。
-上述显式格式优先规则适用于 Spring / Jackson；Excel 全局转换器的行为与禁用方式见 Excel 章节。
 配置了非法日期模式、空日期模式或非法时区时，启动告警会提前提示，但对应转换器仍会在启动阶段失败；Starter 不会静默替换用户配置。
 
 如果开启 `velo.banner.enabled=true`，横幅仅用于诊断，不应成为启动失败原因。配置对象被显式置空时，横幅会跳过自身输出或将对应能力显示为 `unavailable (config missing)`。

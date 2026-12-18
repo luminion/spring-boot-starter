@@ -37,7 +37,7 @@ public class VeloProperties {
     private BannerProperties banner = new BannerProperties();
 
     /**
-     * Web、Jackson 和 Excel 功能共用的日期时间格式配置。
+     * Web 和 Jackson 共用的日期时间格式配置。
      */
     private DateTimeFormatProperties dateTimeFormat = new DateTimeFormatProperties();
 
@@ -70,11 +70,6 @@ public class VeloProperties {
      * 缓存功能配置。
      */
     private CacheProperties cache = new CacheProperties();
-
-    /**
-     * Excel 集成配置。
-     */
-    private ExcelProperties excel = new ExcelProperties();
 
     /**
      * Jackson 集成配置。
@@ -236,74 +231,6 @@ public class VeloProperties {
          * 按缓存名称覆盖默认有效期；0 表示不过期，正值至少为 1ms。
          */
         private Map<String, Duration> ttl = new LinkedHashMap<>();
-    }
-
-    @Data
-    public static class ExcelProperties {
-
-        /**
-         * EasyExcel、FastExcel 和 Fesod 共用的细粒度转换器开关。
-         */
-        private ConverterProperties converters = new ConverterProperties();
-
-        @Data
-        public static class ConverterProperties {
-
-            /**
-             * 是否自动注册内置 Excel 转换器。
-             */
-            private boolean enabled = true;
-
-            /**
-             * 是否启用 Boolean 类型的 Excel 转换器。
-             */
-            private boolean booleanEnabled = true;
-
-            /**
-             * 是否启用 Long 类型的 Excel 转换器。
-             */
-            private boolean longEnabled = true;
-
-            /**
-             * 是否启用 Float 类型的 Excel 转换器。
-             */
-            private boolean floatEnabled = true;
-
-            /**
-             * 是否启用 Double 类型的 Excel 转换器。
-             */
-            private boolean doubleEnabled = true;
-
-            /**
-             * 是否启用 BigInteger 类型的 Excel 转换器。
-             */
-            private boolean bigIntegerEnabled = true;
-
-            /**
-             * 是否启用 BigDecimal 类型的 Excel 转换器。
-             */
-            private boolean bigDecimalEnabled = true;
-
-            /**
-             * 是否启用 Date 类型的 Excel 转换器。
-             */
-            private boolean dateEnabled = true;
-
-            /**
-             * 是否启用 LocalDateTime 类型的 Excel 转换器。
-             */
-            private boolean localDateTimeEnabled = true;
-
-            /**
-             * 是否启用 LocalDate 类型的 Excel 转换器。
-             */
-            private boolean localDateEnabled = true;
-
-            /**
-             * 是否启用 LocalTime 类型的 Excel 转换器。
-             */
-            private boolean localTimeEnabled = true;
-        }
     }
 
     @Data

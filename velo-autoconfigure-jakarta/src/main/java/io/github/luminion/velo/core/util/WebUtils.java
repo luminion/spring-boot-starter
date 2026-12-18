@@ -103,18 +103,6 @@ public abstract class WebUtils {
         response.setHeader("Content-Disposition", WebUtilsSupport.buildContentDisposition(fileName, suffix));
     }
 
-
-    /**
-     * 设置 Excel 文件下载响应头并获取输出流。
-     *
-     * @param fileName 下载文件名
-     * @return 响应输出流
-     */
-    public static OutputStream getExcelOutputStream(String fileName) {
-        setDownloadHeader(fileName, ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        return getResponseOutputStream();
-    }
-
     /**
      * 设置 CSV 文件下载响应头并获取输出流。
      *

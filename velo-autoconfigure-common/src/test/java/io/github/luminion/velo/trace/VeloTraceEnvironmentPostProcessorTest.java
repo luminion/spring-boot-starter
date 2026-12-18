@@ -54,6 +54,19 @@ class VeloTraceEnvironmentPostProcessorTest {
     }
 
     @Test
+    void shouldRespectExplicitEmptyLevelAndNativeLogPattern() {
+        MockEnvironment empty = new MockEnvironment().withProperty("logging.pattern.level", "");
+        MockEnvironment custom = new MockEnvironment().withProperty("LOG_LEVEL_PATTERN", "%-5level");
+        VeloTraceEnvironmentPostProcessor processor = new VeloTraceEnvironmentPostProcessor();
+
+        processor.postProcessEnvironment(empty, new SpringApplication());
+        processor.postProcessEnvironment(custom, new SpringApplication());
+
+        assertThat(empty.getPropertySources().contains("veloTraceLoggingPattern")).isFalse();
+        assertThat(custom.getProperty("logging.pattern.level")).isNull();
+    }
+
+    @Test
     void shouldSkipWhenTraceDisabled() {
         MockEnvironment environment =
                 new MockEnvironment().withProperty("velo.log.trace.enabled", "false");

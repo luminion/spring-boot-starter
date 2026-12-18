@@ -135,20 +135,11 @@ public class VeloPropertiesWarningLogger implements InitializingBean {
         if (springConverter == null) {
             warnings.add("velo.spring-converter 为空，日期时间转换配置可能在运行时失败。当前仅告警。");
         }
-        VeloProperties.ExcelProperties excel = properties.getExcel();
-        if (excel == null) {
-            warnings.add("velo.excel 为空，Excel 自动配置可能在运行时失败。当前仅告警。");
-        } else if (excel.getConverters() == null) {
-            warnings.add("velo.excel.converters 为空，Excel 转换器注册可能在运行时失败。当前仅告警。");
-        }
 
         boolean dateTimeFeatureEnabled = springConverter != null && springConverter.isDateTimeEnabled();
         dateTimeFeatureEnabled =
                 dateTimeFeatureEnabled
                         || jackson != null && jackson.isEnabled() && jackson.isDateTimeEnabled();
-        dateTimeFeatureEnabled =
-                dateTimeFeatureEnabled
-                        || excel != null && excel.getConverters() != null && excel.getConverters().isEnabled();
         if (dateTimeFeatureEnabled) {
             VeloProperties.DateTimeFormatProperties dateTimeFormat = properties.getDateTimeFormat();
             if (dateTimeFormat == null) {

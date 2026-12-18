@@ -23,7 +23,6 @@ io.github.luminion.velo.web.VeloWebTraceAutoConfiguration
 io.github.luminion.velo.web.VeloWebAutoConfiguration
 io.github.luminion.velo.xss.VeloXssAutoConfiguration
 io.github.luminion.velo.converter.VeloDateTimeFormatAutoConfiguration
-io.github.luminion.velo.excel.VeloExcelAutoConfiguration
 io.github.luminion.velo.jackson.VeloJacksonLogAutoConfiguration
 io.github.luminion.velo.jackson.VeloRedisJsonAutoConfiguration
 io.github.luminion.velo.jackson.VeloJacksonAutoConfiguration

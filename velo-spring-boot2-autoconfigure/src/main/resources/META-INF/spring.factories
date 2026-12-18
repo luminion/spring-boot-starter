@@ -1,3 +1,8 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+io.github.luminion.velo.core.VeloModeEnvironmentPostProcessor,\
+io.github.luminion.velo.log.config.VeloLogEnvironmentPostProcessor,\
+io.github.luminion.velo.trace.VeloTraceEnvironmentPostProcessor
+
 org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
 io.github.luminion.velo.core.VeloCoreAutoConfiguration,\
 io.github.luminion.velo.cache.VeloCacheAutoConfiguration,\
@@ -24,7 +29,6 @@ io.github.luminion.velo.web.VeloWebTraceAutoConfiguration,\
 io.github.luminion.velo.web.VeloWebAutoConfiguration,\
 io.github.luminion.velo.xss.VeloXssAutoConfiguration,\
 io.github.luminion.velo.converter.VeloDateTimeFormatAutoConfiguration,\
-io.github.luminion.velo.excel.VeloExcelAutoConfiguration,\
 io.github.luminion.velo.jackson.VeloJacksonLogAutoConfiguration,\
 io.github.luminion.velo.jackson.VeloRedisJsonAutoConfiguration,\
 io.github.luminion.velo.jackson.VeloJacksonAutoConfiguration

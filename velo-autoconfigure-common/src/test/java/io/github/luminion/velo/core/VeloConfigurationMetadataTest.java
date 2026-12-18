@@ -53,9 +53,7 @@ class VeloConfigurationMetadataTest {
       assertFalse(metadata.contains("velo.cache.cache-manager-enabled"));
       assertFalse(metadata.contains("velo.cache.redis-cache-configuration-enabled"));
       assertFalse(metadata.contains("velo.cache.redis-cache-time-map-provider-enabled"));
-      assertTrue(metadata.contains("velo.excel.converters.enabled"));
-      assertTrue(metadata.contains("velo.excel.converters.boolean-enabled"));
-      assertFalse(metadata.contains("velo.excel.converters.boolean-converter-enabled"));
+      assertFalse(metadata.contains("velo.excel"));
       assertTrue(metadata.contains("velo.spring-converter.date-time-enabled"));
       assertFalse(metadata.contains("velo.date-time-format.converters.enabled"));
       assertFalse(

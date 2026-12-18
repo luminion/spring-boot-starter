@@ -25,7 +25,6 @@ class VeloPropertiesDefaultsTest {
 
         assertThat(properties.isOpinionated()).isTrue();
         assertThat(properties.getSpringConverter().isDateTimeEnabled()).isTrue();
-        assertThat(properties.getExcel().getConverters().isEnabled()).isTrue();
         assertThat(properties.getJackson().isSerializeLongAsString()).isTrue();
         assertThat(properties.getJackson().isSerializeBigDecimalAsString()).isTrue();
         assertThat(properties.getJackson().isBigDecimalStripTrailingZeros()).isFalse();

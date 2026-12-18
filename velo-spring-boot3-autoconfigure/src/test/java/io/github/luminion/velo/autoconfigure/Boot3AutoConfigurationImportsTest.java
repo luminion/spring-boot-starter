@@ -1,15 +1,40 @@
 package io.github.luminion.velo.autoconfigure;
 
+import io.github.luminion.velo.core.VeloModeEnvironmentPostProcessor;
+import io.github.luminion.velo.log.config.VeloLogEnvironmentPostProcessor;
+import io.github.luminion.velo.trace.VeloTraceEnvironmentPostProcessor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.DefaultBootstrapContext;
+import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
+import org.springframework.boot.env.EnvironmentPostProcessor;
+import org.springframework.boot.env.EnvironmentPostProcessorsFactory;
+import org.springframework.boot.logging.DeferredLogs;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 验证 Spring Boot 3 自动配置清单只暴露规范化后的入口。 */
 class Boot3AutoConfigurationImportsTest {
+
+    @Test
+    void loadsVeloProcessorsInOrderAfterConfigData() {
+        EnvironmentPostProcessorsFactory factory =
+                EnvironmentPostProcessorsFactory.fromSpringFactories(getClass().getClassLoader());
+        List<EnvironmentPostProcessor> processors =
+                factory.getEnvironmentPostProcessors(new DeferredLogs(), new DefaultBootstrapContext());
+
+        assertThat(processors).extracting(Object::getClass).containsSubsequence(
+                ConfigDataEnvironmentPostProcessor.class,
+                VeloModeEnvironmentPostProcessor.class,
+                VeloLogEnvironmentPostProcessor.class,
+                VeloTraceEnvironmentPostProcessor.class);
+    }
 
     @Test
     void shouldExposeNormalizedAutoConfigurationImports() throws IOException {
@@ -25,7 +50,7 @@ class Boot3AutoConfigurationImportsTest {
             assertTrue(imports.contains("io.github.luminion.velo.mybatisplus.VeloMybatisPlusAutoConfiguration"));
             assertTrue(imports.contains("io.github.luminion.velo.redis.VeloRedisAutoConfiguration"));
             assertTrue(imports.contains("io.github.luminion.velo.feign.VeloFeignAutoConfiguration"));
-            assertTrue(imports.contains("io.github.luminion.velo.excel.VeloExcelAutoConfiguration"));
+            assertFalse(imports.contains("io.github.luminion.velo.excel."));
             assertTrue(imports.contains("io.github.luminion.velo.jackson.VeloJacksonAutoConfiguration"));
             assertTrue(!imports.contains("io.github.luminion.velo.webflux."));
             assertTrue(!imports.contains("VeloIdempotentConfig"));

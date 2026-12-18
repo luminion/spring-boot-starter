@@ -105,13 +105,6 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
                 sb,
                 "mybatis-plus",
                 mybatisPlus == null ? MISSING_CONFIGURATION : onOff(mybatisPlus.isEnabled()));
-        VeloProperties.ExcelProperties excel = properties.getExcel();
-        line(
-                sb,
-                "excel",
-                excel == null || excel.getConverters() == null
-                        ? MISSING_CONFIGURATION
-                        : onOff(excel.getConverters().isEnabled()));
         VeloProperties.LogProperties logProperties = properties.getLog();
         VeloProperties.TraceProperties trace =
                 traceProperties == null ? null : traceProperties.getIfAvailable();

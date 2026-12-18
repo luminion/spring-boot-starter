@@ -14,12 +14,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
-import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.core.io.support.SpringFactoriesLoader;
 import org.springframework.mock.env.MockEnvironment;
 
 /** 验证日志环境后处理器的默认值注入与已有配置保留。 */
@@ -37,10 +35,6 @@ class VeloLogEnvironmentPostProcessorTest {
         assertThat(environment.getPropertySources().get("veloLogPatternDefaults"))
                 .isSameAs(environment.getPropertySources().stream().reduce((first, last) -> last).get());
         assertThat(processor.getOrder()).isGreaterThan(ConfigDataEnvironmentPostProcessor.ORDER);
-        assertThat(
-                SpringFactoriesLoader.loadFactoryNames(
-                        EnvironmentPostProcessor.class, getClass().getClassLoader()))
-                .contains(VeloLogEnvironmentPostProcessor.class.getName());
     }
 
     @Test

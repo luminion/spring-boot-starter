@@ -1,4 +1,1 @@
-org.springframework.boot.env.EnvironmentPostProcessor=\
-io.github.luminion.velo.core.VeloModeEnvironmentPostProcessor,\
-io.github.luminion.velo.log.config.VeloLogEnvironmentPostProcessor,\
-io.github.luminion.velo.trace.VeloTraceEnvironmentPostProcessor
+# Each Boot adapter registers its EnvironmentPostProcessors. Boot 4.0 and 4.1 load both SPI keys.
