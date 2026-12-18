@@ -8,6 +8,7 @@ import io.github.luminion.velo.idempotent.VeloIdempotentAutoConfiguration;
 import io.github.luminion.velo.ratelimit.VeloRateLimitAutoConfiguration;
 import io.github.luminion.velo.ratelimit.config.VeloRateLimitGuavaAutoConfiguration;
 import io.github.luminion.velo.trace.VeloTraceAutoConfiguration;
+import io.github.luminion.velo.xss.XssStrategy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -61,6 +62,45 @@ class VeloBannerPrinterTest {
     }
 
     @Test
+    void displaysXssTargetsOnlyForSelectedBuiltInStrategy() throws Exception {
+        VeloProperties properties = new VeloProperties();
+        properties.getBanner().setEnabled(true);
+        assertThat(printBanner(properties)).contains("xss          NONE\n");
+
+        properties.getXss().setStrategy(XssStrategy.RELAXED);
+        assertThat(printBanner(properties)).contains("xss          RELAXED (web=on, jackson=on)");
+
+        properties.getXss().setJacksonEnabled(false);
+        assertThat(printBanner(properties)).contains("xss          RELAXED (web=on, jackson=off)");
+    }
+
+    @Test
+    void separatesFeignLoggingFromTracePropagation() throws Exception {
+        VeloProperties properties = new VeloProperties();
+        properties.getBanner().setEnabled(true);
+
+        assertThat(printBanner(properties))
+                .contains("trace        on (feign-propagation=on)", "log          on (controller=on, feign=on)")
+                .doesNotContainPattern("(?m)^\\s*feign\\s+");
+
+        properties.getLog().getSources().getFeign().setEnabled(false);
+        assertThat(printBanner(properties))
+                .contains("trace        on (feign-propagation=on)", "log          on (controller=on, feign=off)");
+    }
+
+    @Test
+    void displaysIndependentTracePropagationSetting(CapturedOutput output) {
+        new ApplicationContextRunner()
+                .withConfiguration(
+                        AutoConfigurations.of(
+                                VeloCoreAutoConfiguration.class, VeloTraceAutoConfiguration.class))
+                .withPropertyValues("velo.banner.enabled=true", "velo.trace.feign-propagation-enabled=false")
+                .run(context -> assertThat(context).hasNotFailed());
+        assertThat(output.getOut())
+                .contains("trace        on (feign-propagation=off)", "log          on (controller=on, feign=on)");
+    }
+
+    @Test
     void independentTraceStateIsDisplayedEvenWhenLoggingIsDisabled(CapturedOutput output) {
         new ApplicationContextRunner()
                 .withConfiguration(
@@ -72,7 +112,8 @@ class VeloBannerPrinterTest {
                         "velo.log.trace.enabled=true",
                         "velo.trace.enabled=false")
                 .run(context -> assertThat(context).hasNotFailed());
-        assertThat(output.getOut()).contains("trace        off", "log          off");
+        assertThat(output.getOut()).contains("trace        off", "log          off")
+                .doesNotContain("feign-propagation=");
     }
 
     @Test

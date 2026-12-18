@@ -97,11 +97,6 @@ public class VeloProperties {
     private WebProperties web = new WebProperties();
 
     /**
-     * Feign 相关配置。
-     */
-    private FeignProperties feign = new FeignProperties();
-
-    /**
      * 切面执行顺序配置；各 Advisor 创建时直接从 Environment 读取同名配置，不依赖本属性 Bean 的初始化。
      */
     private AspectOrderProperties aspectOrder = new AspectOrderProperties();
@@ -444,33 +439,25 @@ public class VeloProperties {
     }
 
     @Data
-    public static class FeignProperties {
-
-        /**
-         * 是否启用 Feign 客户端日志自动配置。
-         */
-        private boolean enabled = true;
-    }
-
-    @Data
     public static class XssProperties {
 
         /**
-         * 默认 XSS 清洗策略；设置为 {@code NONE} 时禁用内置清洗器。
+         * 内置 XSS 清洗策略。默认 {@code NONE}，仍可使用自定义 {@code XssCleaner}。
+         *
+         * @see io.github.luminion.velo.xss.XssStrategy
          */
         private XssStrategy strategy = XssStrategy.NONE;
 
         /**
-         * 是否启用 Web MVC 字符串转换目标。内置策略为 {@code NONE} 时，
-         * 仍可使用用户提供的 {@code XssCleaner}。
+         * 存在 {@code XssCleaner} 时，是否清洗 Web MVC 绑定的字符串参数。
          */
         private boolean webEnabled = true;
 
         /**
-         * 是否对 Jackson 的普通 String 属性启用 XSS 清洗。
-         * 由于 Jackson 配置会影响整个映射器，默认关闭此功能。
+         * 存在 {@code XssCleaner} 时，是否清洗 Jackson 反序列化的普通字符串。
+         * 此设置影响整个映射器，仅需清洗 Web MVC 参数时可设为 {@code false}。
          */
-        private boolean jacksonEnabled;
+        private boolean jacksonEnabled = true;
     }
 
     @Data

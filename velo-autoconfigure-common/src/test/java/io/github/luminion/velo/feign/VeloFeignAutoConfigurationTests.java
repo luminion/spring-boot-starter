@@ -81,6 +81,43 @@ class VeloFeignAutoConfigurationTests {
   }
 
   @Test
+  void removedFeignSwitchDoesNotDisableLoggingOrTracing() {
+    runner
+        .withPropertyValues("velo.feign.enabled=false")
+        .run(
+            context ->
+                assertThat(context)
+                    .hasSingleBean(FeignLogAspect.class)
+                    .hasSingleBean(FeignInvocationCapability.class)
+                    .hasSingleBean(FeignTraceRequestInterceptor.class));
+  }
+
+  @Test
+  void tracingDisabledKeepsFeignLogging() {
+    runner
+        .withPropertyValues("velo.trace.enabled=false")
+        .run(
+            context ->
+                assertThat(context)
+                    .hasSingleBean(FeignLogAspect.class)
+                    .hasSingleBean(FeignInvocationCapability.class)
+                    .doesNotHaveBean(FeignTraceRequestInterceptor.class));
+  }
+
+  @Test
+  void skipsFeignAdaptersWhenBothLoggingAndTracingAreDisabled() {
+    runner
+        .withPropertyValues("velo.log.sources.feign.enabled=false", "velo.trace.enabled=false")
+        .run(
+            context ->
+                assertThat(context)
+                    .doesNotHaveBean(FeignLogAspect.class)
+                    .doesNotHaveBean("feignLogAdvisor")
+                    .doesNotHaveBean(FeignInvocationCapability.class)
+                    .doesNotHaveBean(FeignTraceRequestInterceptor.class));
+  }
+
+  @Test
   void sourceSwitchKeepsTracePropagation() {
     runner
         .withPropertyValues("velo.log.sources.feign.enabled=false")

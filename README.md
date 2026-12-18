@@ -770,7 +770,7 @@ Controller 的每条功能日志都会带上这段公共块，Feign 和 annotati
 
 ### 7. XSS
 
-XSS 配置位于顶层 `velo.xss.*`，与 `velo.web.enabled` 解耦。默认策略为 `NONE`，不会创建 Velo 内置清洗器；选择具体策略后，Web 参数清洗和 Jackson 普通字符串清洗仍由两个目标开关分别控制。
+默认策略为 `NONE`，Velo 不创建内置清洗器。通常只需设置 `velo.xss.strategy`。选定策略并引入所需依赖后，默认同时清洗 Web MVC 绑定的字符串参数和 Jackson 反序列化的普通字符串。
 
 额外依赖：
 
@@ -791,8 +791,6 @@ XSS 配置位于顶层 `velo.xss.*`，与 `velo.web.enabled` 解耦。默认策�
 velo:
   xss:
     strategy: RELAXED
-    web-enabled: true
-    jackson-enabled: false
 ```
 
 使用示例：
@@ -809,15 +807,15 @@ public class UserQuery {
 
 说明：
 
-- `velo.xss.strategy=NONE` 默认不创建 Velo 内置 `XssCleaner`；选择其他策略才会按依赖情况创建内置清洗器
-- `velo.xss.web-enabled` 默认 `true`，控制 Web MVC 字符串参数转换目标；设为 `false` 后即使已选择策略也不注册该目标转换器
-- `velo.xss.jackson-enabled` 默认 `false`，控制 Jackson 普通 `String` 属性的全局清洗；这是独立开关，不影响 `@JsonEncode` / `@JsonDecode` 注解处理
+- `velo.xss.web-enabled` 和 `velo.xss.jackson-enabled` 均默认为 `true`。只清洗 Web MVC 参数时设置 `velo.xss.jackson-enabled=false`，只清洗 Jackson 字符串时设置 `velo.xss.web-enabled=false`
+- **升级提示** 若已选择清洗策略或提供自定义 `XssCleaner`，Jackson 现在默认也会执行清洗。影响范围包括使用同一 Mapper 的非 HTTP 调用
 - `strategy` 可选 `NONE`、`ESCAPE`、`SIMPLE_TEXT`、`BASIC`、`BASIC_WITH_IMAGES`、`RELAXED`
 - `ESCAPE` 不依赖 `jsoup`，但依赖 `spring-web` 的 `HtmlUtils`（即使同时引入了 `jsoup` 也是如此）；未引入 `spring-web` 且没有自定义 `XssCleaner` Bean 时，显式启用 `ESCAPE` 会在启动阶段直接报错提示依赖缺失。其他 HTML 清洗策略必须引入 `jsoup`
 - `ESCAPE` 且无 `jsoup` 时会走 Spring 转义；其他策略缺少 `jsoup` 时只打印 WARN，不注册 `XssCleaner`，也不会自动降级
-- 清洗发生在 Web MVC 的字符串参数绑定阶段，包括 query/form/path 和普通对象参数中通过对应 binder 绑定的 `String` 字段
-- 同时启用 XSS 与 `velo.xss.jackson-enabled` 时，Jackson JSON 请求体中的普通 `String` 字段也会进行清洗；字段上的 `@XssIgnore` 可以跳过清洗，`@JsonDecode` 会在解码后继续执行清洗
-- 用户可以直接提供自己的 `XssCleaner` Bean；`strategy=NONE` 只表示不创建 Velo 内置清洗器，不会阻止用户清洗器在目标开关开启时生效
+- Web MVC 参数清洗依赖 `velo.web.enabled`，覆盖 query、form、path 参数和通过 MVC 绑定的对象字符串字段
+- Jackson 清洗依赖 `velo.jackson.enabled`。字段上的 `@XssIgnore` 可以跳过清洗，`@JsonDecode` 字段会先解码再清洗
+- 自定义 `XssCleaner` Bean 优先于内置清洗器，`strategy=NONE` 时仍会生效
+- 启动横幅的 `xss` 行显示内置策略。默认只显示 `NONE`，选择其他策略时会同时显示 Web MVC 和 Jackson 的开关状态
 
 ### 8. Jackson
 
@@ -869,7 +867,7 @@ public class OrderVO {
 - 派生字段按自身名称独立参与 Jackson 动态属性过滤：通过 `@JsonFilter` 排除 `status` 时，`statusName` 仍可输出，支持只返回枚举描述的用法；需要同时隐藏时应同时过滤这两个名称。通过 `@JsonIgnore` 等方式从序列化属性中移除源字段时，不会生成对应派生字段
 - `enum-mappings` 为空时只关闭按全局约定进行的隐式匹配；`@JsonEnum` 同时指定 `codeField` 和 `nameField` 时仍独立生效
 - `@JsonEncode` / `@JsonDecode` 是注解驱动能力：只要 Jackson 扩展与 `JsonProcessorProvider` 生效，带注解字段就会转换；未使用注解的字段不会执行转换，因此不再提供额外的 `string-converter-enabled` 总开关
-- Jackson 的普通字符串 XSS 清洗由独立的 `velo.xss.jackson-enabled` 控制，默认关闭，避免把全局 Mapper 的所有字符串都意外改写
+- 存在 `XssCleaner` 时，Jackson 默认会清洗普通字符串。设置 `velo.xss.jackson-enabled=false` 可关闭清洗，不影响 `@JsonEncode` 和 `@JsonDecode`
 - 日期时间格式依然复用 `velo.date-time-format.*`；未标注的 `Date` 默认兼容日期-only 和完整日期时间，字段上的 `@JsonFormat` 优先
 - `velo.date-time-format.time-zone` 默认 `Asia/Shanghai`（中国时间），支持 `+08:00`、`GMT+08:00` 等 `ZoneId` 写法；日期增强启用时，非法时区使初始化失败，不会静默退回 GMT。固定偏移量与地区时区对历史日期的处理遵循 JDK 原生规则
 - 字符串编码先执行 `@JsonEncode` 转换，再交给 Jackson 原生字符串序列化器写出，保留自然字符串的多态处理及空字符串包含规则
@@ -1068,9 +1066,8 @@ velo:
 
 ```yaml
 velo:
-  feign:
-    enabled: true
   log:
+    enabled: true
     sources:
       feign:
         enabled: true
@@ -1091,7 +1088,9 @@ velo:
 - 通过组合注解或具体功能注解设置 `maxLength`：`-1` 完整输出，`0` 跳过本项，正数截断本项最终正文；`level=LogPolicyLevel.OFF` 关闭对应功能
 - 同一次 Feign 调用发生重试时，头日志只保留最后一次尝试的请求头和响应头。最后一次尝试未收到响应时，跳过响应头日志
 - 公共块可通过 Feign 来源的 `InvocationLogContextFormatter` Bean 定制
-- 如需关闭 Feign 自动日志，设置 `velo.log.sources.feign.enabled=false`
+- 已移除 `velo.feign.enabled`。只关闭 Feign 调用日志时，设置 `velo.log.sources.feign.enabled=false`。日志总开关 `velo.log.enabled` 同样适用于 Feign
+- `velo.trace.enabled` 控制调用期间的链路上下文。只关闭向下游传递链路请求头时，设置 `velo.trace.feign-propagation-enabled=false`，本地 TraceId 和调用日志仍可使用
+- 启动横幅在 `log` 行显示 `feign` 日志开关，在 `trace` 行显示 `feign-propagation` 透传开关。总开关关闭时，对应行只显示 `off`
 
 ### 5. CORS
 
@@ -1161,13 +1160,10 @@ velo:
 
 ```yaml
 velo:
-  feign:
-    enabled: false
   web:
     enabled: false
   xss:
-    web-enabled: false
-    jackson-enabled: false
+    strategy: NONE
   log:
     enabled: false
     sources:

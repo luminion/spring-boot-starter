@@ -20,15 +20,10 @@ import org.springframework.context.annotation.Role;
 import org.springframework.core.env.Environment;
 
 /**
- * Feign 调试日志自动配置。
+ * 在 Feign 调用期间按需记录调用日志、维护链路上下文。
  */
 @AutoConfiguration(after = {VeloLogAutoConfiguration.class, VeloTraceAutoConfiguration.class})
 @ConditionalOnClass(name = "org.springframework.cloud.openfeign.FeignClient")
-@ConditionalOnProperty(
-        prefix = "velo.feign",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true)
 public class VeloFeignAutoConfiguration {
 
     @Bean

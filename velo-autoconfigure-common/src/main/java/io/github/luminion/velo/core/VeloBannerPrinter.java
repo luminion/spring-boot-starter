@@ -5,6 +5,7 @@ import io.github.luminion.velo.VeloProperties;
 import io.github.luminion.velo.idempotent.IdempotentHandler;
 import io.github.luminion.velo.lock.LockHandler;
 import io.github.luminion.velo.ratelimit.RateLimitHandler;
+import io.github.luminion.velo.xss.XssStrategy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 
@@ -127,8 +128,6 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
         VeloProperties.WebProperties web = properties.getWeb();
         line(sb, "web", web == null ? MISSING_CONFIGURATION : onOff(web.isEnabled()));
         line(sb, "xss", xssStatus(properties.getXss()));
-        VeloProperties.FeignProperties feign = properties.getFeign();
-        line(sb, "feign", feign == null ? MISSING_CONFIGURATION : onOff(feign.isEnabled()));
         sb.append('\n');
         return sb.toString();
     }
@@ -193,18 +192,24 @@ public class VeloBannerPrinter implements SmartInitializingSingleton {
     }
 
     private String traceStatus(VeloProperties.TraceProperties trace) {
-        return trace == null ? MISSING_CONFIGURATION : onOff(trace.isEnabled());
+        if (trace == null) {
+            return MISSING_CONFIGURATION;
+        }
+        if (!trace.isEnabled()) {
+            return "off";
+        }
+        return "on (feign-propagation=" + onOff(trace.isFeignPropagationEnabled()) + ")";
     }
 
     private String xssStatus(VeloProperties.XssProperties xss) {
-        return xss == null || xss.getStrategy() == null
-                ? MISSING_CONFIGURATION
-                : xss.getStrategy()
-                + " (web="
-                + onOff(xss.isWebEnabled())
-                + ", jackson="
-                + onOff(xss.isJacksonEnabled())
-                + ")";
+        if (xss == null || xss.getStrategy() == null) {
+            return MISSING_CONFIGURATION;
+        }
+        if (xss.getStrategy() == XssStrategy.NONE) {
+            return XssStrategy.NONE.name();
+        }
+        return xss.getStrategy() + " (web=" + onOff(xss.isWebEnabled())
+                + ", jackson=" + onOff(xss.isJacksonEnabled()) + ")";
     }
 
     private String sourceStatus(VeloProperties.InvocationSourceProperties source) {

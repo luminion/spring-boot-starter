@@ -461,11 +461,9 @@ class VeloJacksonAutoConfigurationTests {
     }
 
     @Test
-    void shouldApplyStringAnnotationsAndConfiguredJacksonXss() {
-        VeloProperties properties = new VeloProperties();
-        properties.getXss().setJacksonEnabled(true);
+    void shouldApplyStringAnnotationsAndCustomXssCleanerByDefault() {
         contextRunner
-                .withBean(VeloProperties.class, () -> properties)
+                .withBean(VeloProperties.class, VeloProperties::new)
                 .withBean(JsonProcessorProvider.class, () -> clazz -> {
                     try {
                         return clazz.getDeclaredConstructor().newInstance();

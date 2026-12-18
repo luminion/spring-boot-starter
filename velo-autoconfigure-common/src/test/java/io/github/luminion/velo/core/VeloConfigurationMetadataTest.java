@@ -84,11 +84,8 @@ class VeloConfigurationMetadataTest {
       assertFalse(metadata.contains("velo.jackson.string-converters.enabled"));
       assertFalse(metadata.contains("velo.jackson.string-converters.serializer-enabled"));
       assertFalse(metadata.contains("velo.jackson.string-converters.deserializer-enabled"));
-      assertTrue(metadata.contains("velo.feign.enabled"));
-      assertFalse(metadata.contains("velo.feign.request-logging-enabled"));
-      assertFalse(metadata.contains("velo.feign.request-logging-max-payload-length"));
-      assertFalse(metadata.contains("velo.feign.request-logging.enabled"));
-      assertFalse(metadata.contains("velo.feign.request-logging.max-payload-length"));
+      assertFalse(metadata.contains("\"velo.feign\""));
+      assertFalse(metadata.contains("\"velo.feign."));
       assertTrue(metadata.contains("velo.log.enabled"));
       assertFalse(metadata.contains("velo.log.level"));
       assertTrue(metadata.contains("velo.log.trace.enabled"));
@@ -98,6 +95,7 @@ class VeloConfigurationMetadataTest {
       assertTrue(metadata.contains("velo.log.trace.response-header-name"));
       assertTrue(metadata.contains("velo.trace.response-header-enabled"));
       assertTrue(metadata.contains("velo.trace.response-header-name"));
+      assertTrue(metadata.contains("velo.trace.feign-propagation-enabled"));
       assertTrue(metadata.contains("velo.log.trace.feign-propagation-enabled"));
       assertTrue(metadata.contains("velo.log.trace.logging-pattern-enabled"));
       assertFalse(metadata.contains("velo.log.defaults.max-payload-length"));

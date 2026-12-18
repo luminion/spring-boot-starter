@@ -72,8 +72,7 @@ class VeloPropertiesDefaultsTest {
         assertThat(properties.getXss().getStrategy())
                 .isEqualTo(XssStrategy.NONE);
         assertThat(properties.getXss().isWebEnabled()).isTrue();
-        assertThat(properties.getXss().isJacksonEnabled()).isFalse();
-        assertThat(properties.getFeign().isEnabled()).isTrue();
+        assertThat(properties.getXss().isJacksonEnabled()).isTrue();
     }
 
     @Test
